@@ -302,6 +302,11 @@ function RequestModal({ event, req, rooms, allocs, reqs, venues, team, onClose, 
   const room = (id: number) => rooms.find((r) => r.id === id);
   const leftFor = (id: number) => { const r = room(id); return r ? leftForRequest(r, mine) : 0; };
   const planned = lines.reduce((s, l) => s + (l.people || 0), 0);
+  // ห้องที่ใส่เกินที่ว่าง (นอนเสริม) — DB ยอมเฉพาะห้องที่ไม่มีโรงเรียนอื่น
+  const overRooms = [...new Set(lines.map((l) => l.room_id))].map((id) => {
+    const want = lines.filter((l) => l.room_id === id).reduce((s, l) => s + (l.people || 0), 0);
+    return { name: room(id)?.name ?? "?", want, over: want - leftFor(id) };
+  }).filter((o) => o.over > 0);
   const saved = mine.reduce((s, a) => s + a.people, 0);
   const vp = req?.venue_people ?? 0;
   const need = req ? total(req) : 0;
@@ -443,6 +448,9 @@ function RequestModal({ event, req, rooms, allocs, reqs, venues, team, onClose, 
               ) : <p><b>{room(l.room_id)?.building} ห้อง {room(l.room_id)?.name}</b> · {KIND[l.kind]} {l.people} คน</p>}
             </div>
           ))}
+          {editable && overRooms.length > 0 && (
+            <p className="stay-over" role="status">{overRooms.map((o) => `ห้อง ${o.name} ใส่ ${o.want} คน เกินความจุ ${o.over} คน`).join(" · ")} — บันทึกได้ถ้าห้องนั้นไม่มีโรงเรียนอื่นพักด้วย (นอนเสริม)</p>
+          )}
           {editable && (
             <div className="row wrap">
               <button className="btn sm" onClick={() => setLines(autoAllocate(req, rooms, others, mine).map((a) => ({ room_id: a.room_id, kind: a.kind, people: a.people })))}><Sparkles size={16} />จัดให้อัตโนมัติ</button>
