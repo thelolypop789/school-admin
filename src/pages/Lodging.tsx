@@ -273,7 +273,8 @@ function RequestModal({ event, req, rooms, allocs, reqs, venues, team, onClose, 
   onClose: () => void; onChanged: (msg?: string) => void;
 }) {
   const [f, setF] = useState({
-    school: req?.school_name ?? "", contact: req?.contact_name ?? "", phone: req?.phone ?? "",
+    school: req?.school_name ?? "",
+    contact: req && !/^รอข้อมูล/.test(req.contact_name) ? req.contact_name : "", phone: req && !/^0+$/.test(req.phone) ? req.phone : "",
     male: String(req?.male_students ?? ""), female: String(req?.female_students ?? ""), teachers: String(req?.teachers ?? ""), note: req?.note ?? "",
   });
   const [edit, setEdit] = useState(!req);
@@ -307,7 +308,14 @@ function RequestModal({ event, req, rooms, allocs, reqs, venues, team, onClose, 
     return true;
   };
   const saveInfo = () => {
-    const args = { p_school: f.school, p_contact: f.contact, p_phone: f.phone, p_male: n(f.male), p_female: n(f.female), p_teachers: n(f.teachers), p_note: f.note };
+    // ผู้ประสานงาน/เบอร์ยังไม่มี (เว้นว่างหรือใส่ "-") → ใส่ค่าแทนที่ missingInfo() จับได้ ขึ้นป้าย "ต้องตามข้อมูล"
+    const contact = f.contact.replace(/[-–—.\s]/g, "") ? f.contact.trim() : "";
+    const digits = f.phone.replace(/\D/g, "");
+    if (f.school.trim().length < 2) { setErr("ใส่ชื่อโรงเรียน"); return; }
+    if (digits && !/^0\d{8,9}$/.test(digits)) { setErr("เบอร์โทรไม่ถูกต้อง (เช่น 0812345678) ถ้ายังไม่มีให้เว้นว่างไว้"); return; }
+    if (contact && contact.length < 2) { setErr("ชื่อผู้ประสานงานสั้นเกินไป ถ้ายังไม่มีให้เว้นว่างไว้"); return; }
+    const args = { p_school: f.school, p_contact: contact || "รอข้อมูลผู้ประสานงาน", p_phone: digits || "0000000000",
+      p_male: n(f.male), p_female: n(f.female), p_teachers: n(f.teachers), p_note: f.note };
     if (n(f.male) + n(f.female) + n(f.teachers) < 1) { setErr("ใส่จำนวนคนอย่างน้อย 1 คน"); return; }
     return req
       ? run(() => supabase.rpc("lodging_request_update", { p_id: req.id, ...args }), "บันทึกข้อมูลแล้ว", false).then((ok) => ok && setEdit(false))
@@ -335,8 +343,8 @@ function RequestModal({ event, req, rooms, allocs, reqs, venues, team, onClose, 
         <div className="form">
           <Field label="ชื่อโรงเรียน"><input value={f.school} onChange={set("school")} maxLength={120} /></Field>
           <div className="row2">
-            <Field label="ผู้ประสานงาน"><input value={f.contact} onChange={set("contact")} maxLength={80} /></Field>
-            <Field label="เบอร์โทร"><input value={f.phone} onChange={set("phone")} inputMode="tel" maxLength={20} /></Field>
+            <Field label="ผู้ประสานงาน"><input value={f.contact} onChange={set("contact")} maxLength={80} placeholder="ยังไม่มี เว้นว่างได้" /></Field>
+            <Field label="เบอร์โทร"><input value={f.phone} onChange={set("phone")} inputMode="tel" maxLength={20} placeholder="ยังไม่มี เว้นว่างได้" /></Field>
           </div>
           <div className="row3">
             <Field label="นักเรียนชาย"><input value={f.male} onChange={set("male")} inputMode="numeric" /></Field>
