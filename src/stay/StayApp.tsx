@@ -81,6 +81,7 @@ function Availability({ rooms, buildings }: { rooms: RoomUse[]; buildings: Lodgi
                     <div key={r.id} className={`stay-tile stay-room${free(r) === 0 ? " full" : ""}`}>
                       <span className="stay-tile-head"><b>{r.name}</b><small>{free(r) === 0 ? "เต็ม" : `ว่าง ${free(r)}`}</small></span>
                       <RoomPeople room={r} plain />
+                      {r.schools?.map((n) => <small key={n} className="stay-who">{n}</small>)}
                     </div>
                   ))}
                 </div>
