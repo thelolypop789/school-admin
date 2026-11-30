@@ -1446,3 +1446,7 @@ body:has(.nst-app) .modal .inline-ic { color: var(--nst-a); }
 a.btn { text-decoration: none; color: inherit; }
 .inc-sos a.btn { color: var(--alert-k); }
 .inc-item .muted a { color: inherit; }
+/* บันทึกแทนโรงเรียน: ขอเป็นห้อง */
+.by-rooms { display: grid; gap: .5rem; }
+.room-pick { display: flex; flex-wrap: wrap; gap: .35rem; }
+.room-pick .chip { margin: 0; }

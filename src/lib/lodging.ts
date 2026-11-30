@@ -152,3 +152,16 @@ export function missingInfo(r: Pick<LodgingRequest, "phone" | "contact_name" | "
   if (r.note?.includes("ยังไม่แยก")) out.push("แยกชาย/หญิง/ครู");
   return out;
 }
+
+/** ห้องที่ว่างทั้งห้อง (ยังไม่มีใครจอง) — ใช้กับคำขอแบบ "ขอเป็นห้อง" ที่ยังไม่รู้จำนวนคน */
+export const wholeFreeRooms = (rooms: RoomUse[]) => rooms.filter((r) => r.capacity > 0 && free(r) === r.capacity);
+
+/** เลือกห้องว่างทั้งห้อง n ห้อง: อาคารเดียวกันก่อน (อาคารที่ว่างพอ) ไม่งั้นไล่ตามลำดับ */
+export function pickWholeRooms(rooms: RoomUse[], n: number): number[] {
+  const empty = wholeFreeRooms(rooms);
+  if (n <= 0) return [];
+  const byB = new Map<string, RoomUse[]>();
+  for (const r of empty) byB.set(r.building, [...(byB.get(r.building) ?? []), r]);
+  const one = [...byB.values()].find((list) => list.length >= n);
+  return (one ?? empty).slice(0, n).map((r) => r.id);
+}
