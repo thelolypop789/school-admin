@@ -9,6 +9,7 @@ import { fmtDate, fmtDateTime, toISO } from "../lib/time";
 import {
   autoAllocate, byBuilding, closesLabel, free, missingInfo, isLodgingTeam, leftForRequest, isLodgingViewer, KIND, REQ_STATUS, total,
   type Allocation, type Kind, type LodgingEvent, type LodgingRequest, type ReqStatus, type RoomRow, type RoomUse,
+  pickWholeRooms, wholeFreeRooms,
 } from "../lib/lodging";
 import { Empty, Field, Modal, ModuleHero } from "../components/ui";
 import { BuildingDrawer, LodgingMap, type LodgingBuilding } from "../components/LodgingMap";
@@ -278,6 +279,13 @@ function RequestModal({ event, req, rooms, allocs, reqs, venues, team, onClose, 
     male: String(req?.male_students ?? ""), female: String(req?.female_students ?? ""), teachers: String(req?.teachers ?? ""), note: req?.note ?? "",
   });
   const [edit, setEdit] = useState(!req);
+  // คำขอที่ผู้บริหารแจ้งมาเป็น "ขอกี่ห้อง" ไม่มีรายละเอียด → จองห้องว่างทั้งห้อง ไว้ตามแยกชาย/หญิง/ครูทีหลัง
+  const [mode, setMode] = useState<"people" | "rooms">("people");
+  const [roomCount, setRoomCount] = useState("");
+  const [picked, setPicked] = useState<number[]>([]);
+  const [approveNow, setApproveNow] = useState(true);
+  const emptyRooms = useMemo(() => wholeFreeRooms(rooms), [rooms]);
+  const pickedSeats = picked.reduce((s, id) => s + (rooms.find((r) => r.id === id)?.capacity ?? 0), 0);
   const mine = useMemo(() => (req ? allocs.filter((a) => a.request_id === req.id) : []), [req, allocs]);
   const [lines, setLines] = useState<Line[]>(mine.map((a) => ({ room_id: a.room_id, kind: a.kind, people: a.people })));
   const [note, setNote] = useState("");
@@ -306,6 +314,32 @@ function RequestModal({ event, req, rooms, allocs, reqs, venues, team, onClose, 
     if (error) { setErr(lerr(error)); return false; }
     onChanged(msg); if (close) onClose();
     return true;
+  };
+  const saveRooms = async () => {
+    setErr("");
+    if (f.school.trim().length < 2) { setErr("ใส่ชื่อโรงเรียน"); return; }
+    if (!picked.length) { setErr("เลือกห้องอย่างน้อย 1 ห้อง"); return; }
+    const digits = f.phone.replace(/\D/g, "");
+    if (digits && !/^0\d{8,9}$/.test(digits)) { setErr("เบอร์โทรไม่ถูกต้อง (เช่น 0812345678) ถ้ายังไม่มีให้เว้นว่างไว้"); return; }
+    const contact = f.contact.replace(/[-–—.\s]/g, "") ? f.contact.trim() : "";
+    const note = [`ขอ ${picked.length} ห้อง (แจ้งผ่านผู้บริหาร) · ยังไม่แยกชาย/หญิง/ครู`, f.note.trim()].filter(Boolean).join(" · ");
+    setBusy(true);
+    const c = await supabase.rpc("lodging_staff_create", {
+      p_event: event.id, p_school: f.school, p_contact: contact.length >= 2 ? contact : "รอข้อมูลผู้ประสานงาน", p_phone: digits || "0000000000",
+      p_male: pickedSeats, p_female: 0, p_teachers: 0, p_note: note,
+    });
+    if (c.error) { setBusy(false); setErr(lerr(c.error)); return; }
+    const id = c.data as number;
+    const rows = picked.map((rid) => ({ room_id: rid, people: rooms.find((r) => r.id === rid)!.capacity, kind: "mixed" }));
+    const a = await supabase.rpc("lodging_allocate", { p_request: id, p_rows: rows });
+    if (a.error) { setBusy(false); onChanged("บันทึกคำขอแล้ว แต่จองห้องไม่สำเร็จ เปิดคำขอเพื่อจัดห้องเอง"); setErr(lerr(a.error)); return; }
+    if (approveNow) {
+      const d = await supabase.rpc("lodging_decide", { p_request: id, p_action: "approve", p_note: null });
+      if (d.error) { setBusy(false); onChanged("จองห้องแล้ว แต่อนุมัติไม่สำเร็จ"); setErr(lerr(d.error)); return; }
+    }
+    setBusy(false);
+    onChanged(`${approveNow ? "อนุมัติ" : "จอง"} ${picked.length} ห้องให้ ${f.school.trim()} แล้ว · ติดป้ายต้องตามข้อมูล`);
+    onClose();
   };
   const saveInfo = () => {
     // ผู้ประสานงาน/เบอร์ยังไม่มี (เว้นว่างหรือใส่ "-") → ใส่ค่าแทนที่ missingInfo() จับได้ ขึ้นป้าย "ต้องตามข้อมูล"
@@ -341,18 +375,51 @@ function RequestModal({ event, req, rooms, allocs, reqs, venues, team, onClose, 
         </div>
       ) : team && (
         <div className="form">
+          {!req && (
+            <div className="tabs" role="tablist" aria-label="รูปแบบคำขอ">
+              <button role="tab" aria-selected={mode === "people"} className={mode === "people" ? "on" : ""} onClick={() => setMode("people")}>ระบุจำนวนคน</button>
+              <button role="tab" aria-selected={mode === "rooms"} className={mode === "rooms" ? "on" : ""} onClick={() => setMode("rooms")}>ขอเป็นห้อง (ยังไม่มีรายละเอียด)</button>
+            </div>
+          )}
           <Field label="ชื่อโรงเรียน"><input value={f.school} onChange={set("school")} maxLength={120} /></Field>
           <div className="row2">
             <Field label="ผู้ประสานงาน"><input value={f.contact} onChange={set("contact")} maxLength={80} placeholder="ยังไม่มี เว้นว่างได้" /></Field>
             <Field label="เบอร์โทร"><input value={f.phone} onChange={set("phone")} inputMode="tel" maxLength={20} placeholder="ยังไม่มี เว้นว่างได้" /></Field>
           </div>
+          {mode === "rooms" && !req ? (
+            <div className="by-rooms">
+              <Field label={`จำนวนห้อง (ว่างทั้งห้อง ${emptyRooms.length} ห้อง)`}>
+                <input value={roomCount} inputMode="numeric" placeholder="เช่น 2"
+                  onChange={(e) => { setRoomCount(e.target.value); setPicked(pickWholeRooms(rooms, Math.min(n(e.target.value), emptyRooms.length))); }} />
+              </Field>
+              {n(roomCount) > emptyRooms.length && <p className="error">ห้องว่างทั้งห้องเหลือ {emptyRooms.length} ห้อง ส่วนที่เหลือส่งต่อที่พักเครือข่ายได้หลังบันทึก</p>}
+              {emptyRooms.length > 0 && (
+                <div className="room-pick" role="group" aria-label="เลือกห้อง">
+                  {emptyRooms.map((r) => {
+                    const on = picked.includes(r.id);
+                    return (
+                      <button key={r.id} type="button" aria-pressed={on} className={`chip filter${on ? " ok" : ""}`}
+                        onClick={() => { const next = on ? picked.filter((x) => x !== r.id) : [...picked, r.id]; setPicked(next); setRoomCount(String(next.length)); }}>
+                        {r.building.replace("อาคาร ", "อ.")} {r.name} · {r.capacity}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              <p className="muted small">{picked.length ? `จอง ${picked.length} ห้อง ${pickedSeats} ที่` : "ใส่จำนวนห้อง ระบบเลือกห้องว่างในอาคารเดียวกันให้ แตะห้องเพื่อเปลี่ยนเองได้"} · ติดป้าย "ต้องตามข้อมูล" ไว้ตามจำนวนชาย/หญิง/ครูทีหลัง</p>
+              <label className="check"><input type="checkbox" checked={approveNow} onChange={(e) => setApproveNow(e.target.checked)} /> อนุมัติทันที (ผู้บริหารเห็นชอบแล้ว)</label>
+            </div>
+          ) : (
           <div className="row3">
             <Field label="นักเรียนชาย"><input value={f.male} onChange={set("male")} inputMode="numeric" /></Field>
             <Field label="นักเรียนหญิง"><input value={f.female} onChange={set("female")} inputMode="numeric" /></Field>
             <Field label="ครู"><input value={f.teachers} onChange={set("teachers")} inputMode="numeric" /></Field>
           </div>
+          )}
           <Field label="หมายเหตุ"><input value={f.note} onChange={set("note")} maxLength={500} /></Field>
-          <button className="btn primary big" disabled={busy} onClick={saveInfo}>{req ? "บันทึกข้อมูล" : "บันทึกคำขอ (แล้วจัดห้องต่อ)"}</button>
+          {mode === "rooms" && !req
+            ? <button className="btn primary big" disabled={busy || !picked.length} onClick={saveRooms}>{busy ? "กำลังบันทึก…" : `${approveNow ? "จองและอนุมัติ" : "จอง"} ${picked.length || ""} ห้อง`}</button>
+            : <button className="btn primary big" disabled={busy} onClick={saveInfo}>{req ? "บันทึกข้อมูล" : "บันทึกคำขอ (แล้วจัดห้องต่อ)"}</button>}
         </div>
       )}
 
