@@ -22,7 +22,7 @@ import { VENUE_CAT, VENUE_STATUS, venueLeft, type Venue, type VenueCategory, typ
 type Tab = "rooms" | "requests" | "incidents" | "network" | "settings";
 const ERR: Record<string, string> = {
   not_allocated: "จัดห้องให้ครบทุกคนก่อนอนุมัติ",
-  too_many: "จัดห้องเกินจำนวนคนที่ขอ",
+  too_many: "คำขอนี้ส่งต่อที่พักเครือข่ายแล้ว จัดห้องในโรงเรียนเกินส่วนที่เหลือไม่ได้ — ยกเลิกการส่งต่อก่อน",
   note_required: "ใส่เหตุผลที่ไม่อนุมัติ (โรงเรียนจะเห็น)",
   not_pending: "คำขอนี้ถูกพิจารณาไปแล้ว",
   venue_full: "ที่พักนั้นรับเพิ่มไม่พอสำหรับคำขอนี้",
@@ -357,7 +357,7 @@ function RequestModal({ event, req, rooms, allocs, reqs, venues, team, onClose, 
   };
   const saveAlloc = () => run(() => supabase.rpc("lodging_allocate", { p_request: req!.id, p_rows: lines.filter((l) => l.people > 0) }), "บันทึกการจัดห้องแล้ว", false);
   const approve = async () => {
-    if (planned + vp !== need) { setErr(`จัดแล้ว ${planned + vp} จาก ${need} คน ต้องครบก่อนอนุมัติ — จัดห้องเพิ่ม หรือบันทึกแล้วส่งต่อส่วนที่เหลือไปที่พักเครือข่าย`); return; }
+    if (planned + vp < need) { setErr(`จัดแล้ว ${planned + vp} จาก ${need} คน ต้องครบก่อนอนุมัติ — จัดห้องเพิ่ม หรือบันทึกแล้วส่งต่อส่วนที่เหลือไปที่พักเครือข่าย`); return; }
     if (await saveAlloc()) await run(() => supabase.rpc("lodging_decide", { p_request: req!.id, p_action: "approve", p_note: note || null }), "อนุมัติแล้ว");
   };
 
@@ -425,7 +425,7 @@ function RequestModal({ event, req, rooms, allocs, reqs, venues, team, onClose, 
 
       {req && (req.status === "pending" || req.status === "approved") && (
         <div className="zone-block">
-          <h4>จัดห้องในโรงเรียน · {planned} คน{vp ? ` · ส่งต่อ ${vp} คน` : ""} · รวม {planned + vp}/{need}</h4>
+          <h4>จัดห้องในโรงเรียน · {planned} ที่{vp ? ` · ส่งต่อ ${vp} คน` : ""} · รวม {planned + vp}/{need}{planned + vp > need ? ` (จองเผื่อ ${planned + vp - need} ที่)` : ""}</h4>
           {lines.length === 0 && <p className="muted small">ยังไม่ได้จัดห้อง{editable ? " — กด “จัดให้อัตโนมัติ” หรือเพิ่มทีละห้อง" : ""}</p>}
           {lines.map((l, i) => (
             <div key={i} className="stay-line">
@@ -462,7 +462,7 @@ function RequestModal({ event, req, rooms, allocs, reqs, venues, team, onClose, 
         <div className="zone-block act">
           {deciding === null ? (
             <div className="row wrap">
-              {req!.status === "pending" && <button className="btn primary" disabled={busy} onClick={() => (planned + vp === need ? pickDecision("approve") : approve())}>อนุมัติ ({planned + vp}/{need} คน)</button>}
+              {req!.status === "pending" && <button className="btn primary" disabled={busy} onClick={() => (planned + vp >= need ? pickDecision("approve") : approve())}>อนุมัติ ({planned + vp}/{need} คน)</button>}
               {req!.status === "pending" && <button className="btn" disabled={busy} onClick={() => saveAlloc()}>บันทึกการจัดห้องไว้ก่อน</button>}
               {req!.status === "pending" && <button className="btn danger" disabled={busy} onClick={() => pickDecision("reject")}>ไม่อนุมัติ…</button>}
               {req!.status === "approved" && <button className="btn danger" disabled={busy} onClick={() => pickDecision("cancel")}>ยกเลิกที่พัก…</button>}
