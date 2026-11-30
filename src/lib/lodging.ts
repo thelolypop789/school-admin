@@ -5,7 +5,7 @@ import { hasRole } from "./roles";
 export type LodgingEvent = { id: number; slug: string; name: string; starts_on: string; ends_on: string; closes_at: string; note: string; active: boolean };
 /** ห้อง + ที่นั่งที่ใช้แล้วในงานนี้ (จาก lodging_occupancy / lodging_public_event) */
 /** locked = มีโรงเรียนเหมาห้อง (นักเรียนเกิน EXCLUSIVE_OVER คน) ที่เหลือ lock_extra ที่นับเป็นของโรงเรียนนั้น */
-export type RoomUse = { id: number; building: string; floor: number; name: string; capacity: number; approved: number; pending: number; locked?: boolean; lock_extra?: number; people?: Partial<Record<Kind, number>> };
+export type RoomUse = { id: number; building: string; floor: number; name: string; capacity: number; approved: number; pending: number; locked?: boolean; lock_extra?: number; people?: Partial<Record<Kind, number>>; schools?: string[] };
 /** นักเรียนของโรงเรียนเดียวในห้องเกินเท่านี้ = เหมาห้อง โรงเรียนอื่นเข้าไม่ได้ (ตรงกับ lodging_allocate ใน DB) */
 export const EXCLUSIVE_OVER = 10;
 const isStudent = (k: Kind) => k !== "teacher";

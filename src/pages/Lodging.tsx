@@ -179,6 +179,7 @@ export default function Lodging() {
                           {viewer && schoolsIn(r.id).map(({ a, r: q }) => (
                             <small key={a.id} className={`stay-who${q.status === "pending" ? " p" : ""}`}>{q.school_name} · {KIND[a.kind]} {a.people}</small>
                           ))}
+                          {!viewer && r.schools?.map((n) => <small key={n} className="stay-who">{n}</small>)}
                         </div>
                       );
                     })}
