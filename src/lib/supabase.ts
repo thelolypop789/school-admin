@@ -37,6 +37,7 @@ export const ROLE_LABEL: Record<Role, string> = {
 
 const ERRORS: Record<string, string> = {
   forbidden: "คุณไม่มีสิทธิ์ทำรายการนี้",
+  stale_version: "มีคนบันทึกรายการนี้จากอีกเครื่องก่อนหน้า โหลดข้อมูลล่าสุดแล้ว ลองอีกครั้ง",
   vehicle_required: "กรุณาเลือกรถก่อนส่งต่อ",
   not_pending: "คำขอนี้ถูกพิจารณาไปแล้ว",
   note_required: "กรุณาระบุเหตุผลที่ส่งกลับ",
