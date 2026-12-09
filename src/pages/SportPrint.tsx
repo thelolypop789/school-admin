@@ -4,7 +4,7 @@ import { useSportDraw } from "../lib/useSportDraw";
 import { fmtDateTime } from "../lib/time";
 import { SCHOOL_NAME } from "../lib/brand";
 import {
-  drawDone, GROUPS, groupLabel, groupMatches, groupsOf, knockout, need, podium, reasonText, resultOf, standings, teamName,
+  drawDone, entered, GROUPS, isAbsent, isBye, groupLabel, groupMatches, groupsOf, knockout, need, podium, reasonText, resultOf, standings, teamName,
   type DrawState, type Match,
 } from "../lib/sportDraw";
 
@@ -17,7 +17,7 @@ export default function SportPrint({ id }: { id: number }) {
   const groups = groupsOf(s);
   const ko = knockout(s);
   const champ = podium(s);
-  const score = (m: Match) => { const r = resultOf(s, m); return r ? `${r.sa} – ${r.sb}` : "…… – ……"; };
+  const score = (m: Match) => { if (isBye(m.a) || isBye(m.b)) return "ชนะผ่าน"; const r = resultOf(s, m); return r ? `${r.sa} – ${r.sb}` : "…… – ……"; };
   const name = (t: string | null, fb: string) => (t ? teamName(s, t) : fb);
 
   return (
@@ -30,7 +30,7 @@ export default function SportPrint({ id }: { id: number }) {
         <h2>ผลการจับสลากแบ่งสาย {row.title}</h2>
         <p className="sd-print-sub">{SCHOOL_NAME} · ข้อมูล ณ {fmtDateTime(row.updated_at)} · แข่ง {s.bestOf} คู่ ชนะ {need(s.bestOf)}</p>
 
-        {!drawDone(s) && <p><b>ยังจับสลากไม่ครบ ({s.steps.length}/12)</b></p>}
+        {!drawDone(s) && <p><b>ยังจับสลากไม่ครบ ({s.steps.length}/{entered(s).length})</b></p>}
 
         <h3>รอบแบ่งกลุ่ม</h3>
         <div className="sd-print-groups">
@@ -39,7 +39,7 @@ export default function SportPrint({ id }: { id: number }) {
             return (
               <div key={gi}>
                 <h4>{groupLabel(gi)}</h4>
-                <ol>{g.map((t) => <li key={t}>{teamName(s, t)}</li>)}</ol>
+                <ol>{g.map((t) => <li key={t} className={isAbsent(s, t) ? "sd-print-out" : ""}>{teamName(s, t)}{isAbsent(s, t) && " — ไม่ส่งแข่ง"}</li>)}</ol>
                 {st.complete && !st.unresolved.length && (
                   <p className="small">อันดับ: {st.rows.map((r) => `${r.rank}. ${teamName(s, r.team)} (${r.pts} คะแนน)`).join("  ")}</p>
                 )}

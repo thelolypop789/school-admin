@@ -33,10 +33,14 @@ export type DrawState = {
   results: Record<string, Result>;
   /** ลำดับที่ตั้งเองเมื่อคะแนนเสมอตัดสินไม่ได้ (กลุ่ม → รหัสทีมเรียงอันดับ) */
   tieOrder: Record<string, string[]>;
+  /** ชื่อโรงเรียนของแต่ละทีม (รหัสทีม → ชื่อ) เช่น "0-1" → "วังม่วงพิทยาคม" */
+  names: Record<string, string>;
+  /** ทีมที่ไม่ส่งแข่ง (สหวิทยาเขตไม่มีที่ 2) — ไม่อยู่ในโถ ถ้าจับไปแล้วเป็นช่องว่างในกลุ่ม */
+  absent: string[];
 };
 
 export const newState = (colleges = DEFAULT_COLLEGES): DrawState =>
-  ({ v: 1, colleges: [...colleges], bestOf: 5, thirdPlace: false, steps: [], results: {}, tieOrder: {} });
+  ({ v: 1, colleges: [...colleges], bestOf: 5, thirdPlace: false, steps: [], results: {}, tieOrder: {}, names: {}, absent: [] });
 
 /** อ่าน state จาก DB อย่างระวัง (ข้อมูลเก่า/ผิดรูปไม่ทำให้หน้าแตก) */
 export function normalize(raw: unknown): DrawState {
@@ -51,6 +55,9 @@ export function normalize(raw: unknown): DrawState {
     steps: Array.isArray(s.steps) ? s.steps : [],
     results: s.results && typeof s.results === "object" ? s.results : {},
     tieOrder: s.tieOrder && typeof s.tieOrder === "object" ? s.tieOrder : {},
+    names: s.names && typeof s.names === "object"
+      ? Object.fromEntries(Object.entries(s.names).filter(([, v]) => typeof v === "string" && v.trim()).map(([k, v]) => [k, v.trim()])) : {},
+    absent: Array.isArray(s.absent) ? s.absent.filter((x) => typeof x === "string" && /^\d+-[12]$/.test(x)) : [],
   };
 }
 
@@ -63,14 +70,25 @@ export const allTeams = (s: Pick<DrawState, "colleges">) =>
   ([1, 2] as const).flatMap((n) => s.colleges.map((_, i) => teamId(i, n)));
 /** ชื่อสั้น: ตัดคำว่า "สหวิทยาเขต" ออก */
 export const shortCollege = (name: string) => name.replace(/^สหวิทยาเขต\s*/, "") || name;
-export const teamName = (s: Pick<DrawState, "colleges">, id: string, short = false) => {
+/** ทีมว่างในรอบน็อกเอาต์ (กลุ่มมีทีมไม่พอ) = คู่แข่งชนะผ่าน */
+export const BYE = "bye";
+export const isBye = (id: string | null) => id === BYE;
+/** ชื่อทีม: "เบญจพิทย์ ที่ 1 · นาดี" (มีชื่อโรงเรียนต่อท้ายเมื่อใส่ไว้) */
+export const teamName = (s: Pick<DrawState, "colleges"> & Partial<Pick<DrawState, "names">>, id: string, short = false) => {
+  if (id === BYE) return "บาย (ไม่มีทีม)";
   const c = s.colleges[collegeOf(id)] ?? "?";
-  return `${short ? shortCollege(c) : c} ที่ ${rankOf(id)}`;
+  const school = s.names?.[id];
+  const base = `${short ? shortCollege(c) : c} ที่ ${rankOf(id)}`;
+  return school ? (short ? `${base} · ${school}` : `${base} (${school})`) : base;
 };
+export const schoolOf = (s: Pick<DrawState, "names">, id: string) => s.names[id] ?? "";
+export const isAbsent = (s: Pick<DrawState, "absent">, id: string) => s.absent.includes(id);
+/** ทีมที่ส่งแข่งจริง */
+export const entered = (s: DrawState) => allTeams(s).filter((t) => !isAbsent(s, t));
 export const groupLabel = (g: number) => `กลุ่ม ${GROUP_NAMES[g] ?? g + 1}`;
 
 /** โถ 1 = ทีมที่ 1 ทุกสหวิทยาเขต, โถ 2 = ทีมที่ 2 */
-export const pot = (s: DrawState, n: 1 | 2) => s.colleges.map((_, i) => teamId(i, n));
+export const pot = (s: DrawState, n: 1 | 2) => s.colleges.map((_, i) => teamId(i, n)).filter((t) => !isAbsent(s, t));
 
 // ---------- จับสลาก ----------
 export function groupsOf(s: Pick<DrawState, "steps">): string[][] {
@@ -78,6 +96,11 @@ export function groupsOf(s: Pick<DrawState, "steps">): string[][] {
   for (const st of s.steps) g[st.group]?.push(st.team);
   return g;
 }
+/** กลุ่มเฉพาะทีมที่ส่งแข่ง (ทีมที่จับไปแล้วแต่ภายหลังไม่ส่ง = ช่องว่าง) */
+export const presentGroupsOf = (s: DrawState) => groupsOf(s).map((g) => g.filter((t) => !isAbsent(s, t)));
+/** ผลจับใช้ไม่ได้: มีกลุ่มเหลือทีมส่งแข่งไม่ถึง 2 ทั้งที่ทีมพอให้ทุกกลุ่มมี 2 → ควรล้างแล้วจับใหม่ */
+export const needsRedraw = (s: DrawState) =>
+  drawDone(s) && entered(s).length >= GROUPS * 2 && presentGroupsOf(s).some((g) => g.length < 2);
 export const drawn = (s: Pick<DrawState, "steps">) => new Set(s.steps.map((x) => x.team));
 /** โถที่กำลังจับ (1/2) หรือ null ถ้าจับครบแล้ว */
 export function currentPot(s: DrawState): 1 | 2 | null {
@@ -116,7 +139,7 @@ export function place(s: DrawState, team: string): DrawStep {
   const groups = groupsOf(s);
   const d = drawn(s);
   if (d.has(team)) throw new Error("already_drawn");
-  const rest = allTeams(s).filter((t) => t !== team && !d.has(t));
+  const rest = entered(s).filter((t) => t !== team && !d.has(t));
   const skipped: DrawStep["skipped"] = [];
   for (const g of examineOrder(groups)) {
     const c = clash(groups[g], team);
@@ -153,12 +176,13 @@ export function reasonText(s: DrawState, sk: DrawStep["skipped"][number]): strin
 }
 
 // ---------- รอบแบ่งกลุ่ม ----------
-/** ลำดับคู่ในกลุ่ม 3 ทีม (ตามลำดับที่จับได้ 1,2,3): 2–3, 1–3, 1–2 */
-const RR: [number, number][] = [[1, 2], [0, 2], [0, 1]];
+/** ลำดับคู่ตามจำนวนทีมในกลุ่ม (ตามลำดับที่จับได้): 3 ทีม = 2–3, 1–3, 1–2 · 2 ทีม = 1–2 (แข่งเพื่อจัดอันดับ) */
+const RR: Record<number, [number, number][]> = { 3: [[1, 2], [0, 2], [0, 1]], 2: [[0, 1]] };
 export type Match = { id: string; a: string | null; b: string | null; label: string };
 export function groupMatches(s: DrawState, g: number): Match[] {
-  const t = groupsOf(s)[g];
-  return RR.map(([x, y], k) => ({ id: `g${g}m${k + 1}`, a: t[x] ?? null, b: t[y] ?? null, label: `${groupLabel(g)} คู่ที่ ${k + 1}` }));
+  const t = drawDone(s) ? presentGroupsOf(s)[g] : groupsOf(s)[g];
+  const pairs = drawDone(s) ? RR[t.length] ?? [] : RR[3];
+  return pairs.map(([x, y], k) => ({ id: `g${g}m${k + 1}`, a: t[x] ?? null, b: t[y] ?? null, label: `${groupLabel(g)} คู่ที่ ${k + 1}` }));
 }
 
 export const need = (bestOf: number) => Math.floor(bestOf / 2) + 1;
@@ -172,7 +196,7 @@ export function validScore(bestOf: number, sa: number, sb: number): boolean {
 /** ผลของคู่ ถ้าทีมในผลตรงกับคู่ปัจจุบัน (สลับข้างได้) */
 export function resultOf(s: DrawState, m: Match): { sa: number; sb: number; winner: string; loser: string } | null {
   const r = s.results[m.id];
-  if (!r || !m.a || !m.b) return null;
+  if (!r || !m.a || !m.b || isBye(m.a) || isBye(m.b)) return null;
   let sa: number, sb: number;
   if (r.a === m.a && r.b === m.b) { sa = r.sa; sb = r.sb; }
   else if (r.a === m.b && r.b === m.a) { sa = r.sb; sb = r.sa; }
@@ -194,7 +218,7 @@ const ratio = (f: number, a: number) => (a === 0 ? (f === 0 ? 0 : Infinity) : f 
  */
 export function standings(s: DrawState, g: number): Standing {
   const ms = groupMatches(s, g);
-  const teams = groupsOf(s)[g];
+  const teams = presentGroupsOf(s)[g];
   const row = new Map<string, Row>(teams.map((t) => [t, { team: t, played: 0, won: 0, lost: 0, pts: 0, mf: 0, ma: 0, rank: 0 }]));
   const res = ms.map((m) => ({ m, r: resultOf(s, m) }));
   for (const { m, r } of res) {
@@ -204,7 +228,7 @@ export function standings(s: DrawState, g: number): Standing {
     const [W, L] = r.winner === m.a ? [A, B] : [B, A];
     W.won++; W.pts += 2; L.lost++; L.pts += 1;
   }
-  const complete = teams.length === PER_GROUP && res.every((x) => x.r);
+  const complete = teams.length > 0 && (res.length ? res.every((x) => x.r) : drawDone(s));
   const h2h = (x: string, y: string) => res.find(({ m }) => (m.a === x && m.b === y) || (m.a === y && m.b === x))?.r?.winner;
   // อัตราส่วนคู่ย่อยเฉพาะนัดระหว่างทีมในชุดนั้น
   const subRatio = (set: string[], t: string) => {
@@ -254,11 +278,25 @@ export function standings(s: DrawState, g: number): Standing {
   return { rows: out, complete, unresolved, note };
 }
 
-/** ที่ 1/ที่ 2 ของกลุ่ม (null ถ้ายังแข่งไม่ครบหรือยังตัดสินลำดับไม่ได้) */
+/** ที่ 1/ที่ 2 ของกลุ่ม (null = ยังแข่งไม่ครบ/ยังตัดสินไม่ได้ · BYE = กลุ่มมีทีมไม่ถึงอันดับนี้) */
 export function qualifier(s: DrawState, g: number, place: 1 | 2): string | null {
+  if (!drawDone(s)) return null;
+  if (presentGroupsOf(s)[g].length < place) return BYE;
   const st = standings(s, g);
   if (!st.complete || st.unresolved.length) return null;
   return st.rows[place - 1]?.team ?? null;
+}
+
+/** ผู้ชนะของคู่น็อกเอาต์: เจอบาย = ชนะผ่านทันที */
+export function koWinner(s: DrawState, m: Match): string | null {
+  if (isBye(m.a) && isBye(m.b)) return BYE;
+  if (isBye(m.a)) return m.b;
+  if (isBye(m.b)) return m.a;
+  return resultOf(s, m)?.winner ?? null;
+}
+export function koLoser(s: DrawState, m: Match): string | null {
+  if (isBye(m.a) || isBye(m.b)) return m.a && m.b ? BYE : null;
+  return resultOf(s, m)?.loser ?? null;
 }
 
 // ---------- น็อกเอาต์ ----------
@@ -274,8 +312,8 @@ export function knockout(s: DrawState): KoMatch[] {
     id: `qf${i + 1}`, round: "qf", label: `รอบ 8 ทีม คู่ที่ ${i + 1}`,
     a: qualifier(s, x[0], x[1]), b: qualifier(s, y[0], y[1]), from: [seedLabel(x), seedLabel(y)],
   }));
-  const win = (m: KoMatch) => resultOf(s, m)?.winner ?? null;
-  const lose = (m: KoMatch) => resultOf(s, m)?.loser ?? null;
+  const win = (m: KoMatch) => koWinner(s, m);
+  const lose = (m: KoMatch) => koLoser(s, m);
   const sf: KoMatch[] = [0, 1].map((i) => ({
     id: `sf${i + 1}`, round: "sf", label: `รอบรองชนะเลิศ คู่ที่ ${i + 1}`,
     a: win(qf[i * 2]), b: win(qf[i * 2 + 1]), from: [`ผู้ชนะคู่ที่ ${i * 2 + 1}`, `ผู้ชนะคู่ที่ ${i * 2 + 2}`],
@@ -289,16 +327,17 @@ export function knockout(s: DrawState): KoMatch[] {
 /** อันดับสุดท้าย (เมื่อมีผลชิงแล้ว) */
 export function podium(s: DrawState): { gold: string; silver: string; bronze: string[] } | null {
   const ko = knockout(s);
-  const f = resultOf(s, ko.find((m) => m.id === "f")!);
-  if (!f) return null;
-  const sfs = ko.filter((m) => m.round === "sf").map((m) => resultOf(s, m)?.loser).filter((x): x is string => !!x);
-  let bronze = sfs;
-  if (s.thirdPlace) { const t = resultOf(s, ko.find((m) => m.id === "3p")!); bronze = t ? [t.winner] : []; }
-  return { gold: f.winner, silver: f.loser, bronze };
+  const fm = ko.find((m) => m.id === "f")!;
+  const gold = koWinner(s, fm), silver = koLoser(s, fm);
+  if (!gold || isBye(gold)) return null;
+  const real = (x: string | null): x is string => !!x && !isBye(x);
+  let bronze = ko.filter((m) => m.round === "sf").map((m) => koLoser(s, m)).filter(real);
+  if (s.thirdPlace) { const t = koWinner(s, ko.find((m) => m.id === "3p")!); bronze = real(t) ? [t] : []; }
+  return { gold, silver: real(silver) ? silver : "", bronze };
 }
 
 /** ทีมสหวิทยาเขตเดียวกันเจอกันในคู่นี้ (แจ้งให้ทราบ ไม่ห้าม) */
-export const sameCollegeMatch = (m: Match) => !!m.a && !!m.b && collegeOf(m.a) === collegeOf(m.b);
+export const sameCollegeMatch = (m: Match) => !!m.a && !!m.b && !isBye(m.a) && !isBye(m.b) && collegeOf(m.a) === collegeOf(m.b);
 
 // ---------- สิทธิ์ ----------
 type P = Pick<Profile, "role" | "extra_roles">;
@@ -306,4 +345,4 @@ type P = Pick<Profile, "role" | "extra_roles">;
 export const isSportTeam = (p: P) => hasRole(p, "admin", "ga_head", "facilities_head");
 
 /** สีประจำสหวิทยาเขต (ใช้ทั้งจอจับสลากและตาราง) */
-export const collegeClass = (id: string) => `col-${collegeOf(id) % 6}`;
+export const collegeClass = (id: string) => (isBye(id) ? "bye" : `col-${collegeOf(id) % 6}`);

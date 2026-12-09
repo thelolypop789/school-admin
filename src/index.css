@@ -1614,3 +1614,22 @@ a.btn { text-decoration: none; color: inherit; }
 .sd-print-log { font-size: .9em; padding-left: 1.4rem; margin: 0; }
 .sd-print-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 2rem; text-align: center; }
 @media print { .print-doc.sd-print { padding: 10mm 14mm; font-size: 11.5pt; } .sd-print h3 { break-after: avoid; } .sd-print-table tr { break-inside: avoid; } }
+/* จับสลากกีฬา: ทีมไม่ส่งแข่ง / บาย / ชื่อโรงเรียน */
+.sd-ball.no { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1.5px var(--line-strong); text-decoration: line-through; text-decoration-color: var(--muted); }
+.sd-ball.no em { background: var(--surface-2); color: var(--muted); text-decoration: none; }
+.sd-stage .sd-ball.no { color: rgb(255 255 255 / .4); box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .2); }
+.sd-stage .sd-ball.no em { background: rgb(255 255 255 / .1); color: rgb(255 255 255 / .6); }
+.sd-group li .sd-name { flex: 1; min-width: 0; }
+.sd-group li.absent { opacity: .55; background: transparent; box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+.sd-group li.absent .sd-name { text-decoration: line-through; }
+.sd-group li em { font-style: normal; font-size: .75em; font-weight: 600; color: var(--muted); margin-left: .4em; white-space: nowrap; }
+.sd-stage .sd-group li.absent { box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .2); }
+.sd-stage .sd-group li em { color: rgb(255 255 255 / .6); }
+.sd-redraw { line-height: 1.5; }
+.sd-ko-side.bye { --cc: var(--line-strong); }
+.sd-col-block { display: grid; gap: .3rem; padding: .55rem 0; border-top: 1px solid var(--line); }
+.sd-col-block:first-of-type { border-top: 0; }
+.sd-team-input { display: grid; grid-template-columns: 4.2rem 1fr; gap: .5rem; align-items: center; padding-left: 1.1rem; }
+.sd-team-input .check { align-items: center; font-weight: 600; }
+.sd-team-input.off input[type="text"], .sd-team-input.off input:not([type]) { opacity: .5; }
+.sd-print-out { color: #888; text-decoration: line-through; }

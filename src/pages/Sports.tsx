@@ -6,7 +6,7 @@ import { useMe } from "../lib/me";
 import { fmtDateTime } from "../lib/time";
 import { ModuleHero, Empty, Field, Modal } from "../components/ui";
 import type { DrawRow } from "../lib/useSportDraw";
-import { drawDone, groupsOf, isSportTeam, newState, normalize, podium, teamName } from "../lib/sportDraw";
+import { drawDone, entered, groupsOf, isSportTeam, newState, normalize, podium, teamName } from "../lib/sportDraw";
 
 const SportDraw = lazy(() => import("./SportDraw"));
 const SportPrint = lazy(() => import("./SportPrint"));
@@ -49,13 +49,14 @@ function SportList() {
         {rows?.map((r) => {
           const p = podium(r.state);
           const n = groupsOf(r.state).flat().length;
+          const total = entered(r.state).length;
           return (
             <button key={r.id} className="card sd-item" onClick={() => navigate(`/sports/${r.id}`)}>
               <span className="gloss c-sport"><Trophy size={20} /></span>
               <span className="sd-item-text">
                 <b>{r.title}</b>
                 <small className="muted">
-                  {p ? `ชนะเลิศ: ${teamName(r.state, p.gold)}` : drawDone(r.state) ? "จับสลากแล้ว · กำลังแข่งขัน" : n ? `จับแล้ว ${n}/12 ทีม` : "ยังไม่ได้จับสลาก"}
+                  {p ? `ชนะเลิศ: ${teamName(r.state, p.gold)}` : drawDone(r.state) ? "จับสลากแล้ว · กำลังแข่งขัน" : n ? `จับแล้ว ${n}/${total} ทีม` : "ยังไม่ได้จับสลาก"}
                   {" · แก้ไขล่าสุด "}{fmtDateTime(r.updated_at)}
                 </small>
               </span>
@@ -86,7 +87,7 @@ function NewDraw({ onClose }: { onClose: () => void }) {
         <Field label="ชื่อรายการ" hint="เช่น เทเบิลเทนนิส ทีมชาย รุ่นอายุไม่เกิน 18 ปี">
           <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} />
         </Field>
-        <p className="muted small">รูปแบบ: 6 สหวิทยาเขต × 2 ทีม (ที่ 1/ที่ 2) = 12 ทีม แบ่ง 4 กลุ่ม กลุ่มละ 3 ทีม ที่ 1–2 เข้ารอบน็อกเอาต์ 8 ทีม — แก้ชื่อสหวิทยาเขตได้ในขั้นถัดไป</p>
+        <p className="muted small">รูปแบบ: 6 สหวิทยาเขต × 2 ทีม (ที่ 1/ที่ 2) = 12 ทีม แบ่ง 4 กลุ่ม กลุ่มละ 3 ทีม ที่ 1–2 เข้ารอบน็อกเอาต์ 8 ทีม — ขั้นถัดไปใส่ชื่อโรงเรียน และติ๊กทีมที่ไม่ส่งแข่ง (เช่น สหวิทยาเขตที่ไม่มีที่ 2) ก่อนจับ</p>
         {err && <p className="error">{err}</p>}
         <button className="btn primary big" disabled={busy || !title.trim()} onClick={create}>{busy ? "กำลังสร้าง…" : "สร้าง"}</button>
       </div>

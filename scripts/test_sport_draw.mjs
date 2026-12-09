@@ -109,5 +109,48 @@ t('3rd place needs match', L.podium(full).bronze.length === 0);
 // normalize ข้อมูลเสีย
 t('normalize junk', L.normalize(null).colleges.length === 6 && L.normalize({ bestOf: 4 }).bestOf === 5);
 
+
+// ---------- ทีมไม่ส่งแข่ง ----------
+// จับใหม่ 10 ทีม (หนองคาย 2, เทสรังษี 2 ไม่ส่ง): จบเสมอ กลุ่ม 3-3-2-2 ไม่มีสหวิทยาเขตซ้ำ ไม่มีทีมไม่ส่งในโถ
+for (let seed = 1; seed <= 1000; seed++) {
+  let s = L.newState(); s.absent = ['1-2', '0-2'];
+  const r = rng(seed); let k = 0;
+  while (!L.drawDone(s) && k++ < 20) s = { ...s, steps: [...s.steps, L.drawNext(s, r)] };
+  const g = L.groupsOf(s);
+  t('10 teams drawn', s.steps.length === 10 && !s.steps.some((x) => s.absent.includes(x.team)));
+  t('sizes 3-3-2-2', g.map((x) => x.length).sort().join() === '2,2,3,3');
+  t('no clash (10)', g.every((x) => new Set(x.map(L.collegeOf)).size === x.length));
+  t('no redraw needed', !L.needsRedraw(s));
+}
+// 7 ทีม: กลุ่มหนึ่งได้ 1 ทีม → รอบ 8 ทีมมีบาย
+{
+  let s = L.newState(); s.absent = ['0-2', '1-2', '2-2', '3-2', '4-2'];
+  const r = rng(7); while (!L.drawDone(s)) s = { ...s, steps: [...s.steps, L.drawNext(s, r)] };
+  t('7 teams sizes', L.groupsOf(s).map((x) => x.length).sort().join() === '1,2,2,2');
+  const lone = L.groupsOf(s).findIndex((x) => x.length === 1);
+  t('lone group: 2nd is bye', L.qualifier(s, lone, 2) === L.BYE && L.qualifier(s, lone, 1) === L.groupsOf(s)[lone][0]);
+  t('lone group no matches, complete', L.groupMatches(s, lone).length === 0 && L.standings(s, lone).complete);
+  for (let gi = 0; gi < 4; gi++) for (const m of L.groupMatches(s, gi)) s.results[m.id] = { a: m.a, b: m.b, sa: 3, sb: 1 };
+  const ko = L.knockout(s);
+  const byeQf = ko.filter((m) => m.round === 'qf' && (m.a === L.BYE || m.b === L.BYE));
+  t('one bye QF', byeQf.length === 1 && L.koWinner(s, byeQf[0]) && L.koWinner(s, byeQf[0]) !== L.BYE);
+  const sf = ko.find((m) => m.id === 'sf1'), sf2 = ko.find((m) => m.id === 'sf2');
+  t('bye winner advances to SF', [sf.a, sf.b, sf2.a, sf2.b].includes(L.koWinner(s, byeQf[0])));
+}
+// ผลจับเดิม (12 ทีม) แล้วภายหลังติ๊กไม่ส่ง: ช่องว่าง, กลุ่ม 2 ทีมแข่ง 1 คู่ เข้ารอบทั้งคู่
+{
+  const s = mk([['0-1', '1-2', '2-2'], ['1-1', '0-2', '3-2'], ['2-1', '4-2', '5-2'], ['3-1', '4-1', '5-1']]);
+  s.absent = ['1-2'];
+  t('group of 2 one match', L.groupMatches(s, 0).length === 1 && L.groupMatches(s, 0)[0].a === '0-1');
+  s.results.g0m1 = { a: '0-1', b: '2-2', sa: 1, sb: 3 };
+  t('group of 2 ranks', L.qualifier(s, 0, 1) === '2-2' && L.qualifier(s, 0, 2) === '0-1');
+  t('absent removed from entered', L.entered(s).length === 11 && !L.needsRedraw(s));
+  s.absent = ['1-2', '2-2'];
+  t('needs redraw when group drops to 1', L.needsRedraw(s));
+  s.names = { '0-1': 'วังม่วงพิทยาคม' };
+  t('school name in team name', L.teamName(s, '0-1', true) === 'เทสรังษี ที่ 1 · วังม่วงพิทยาคม');
+  t('normalize keeps names/absent', L.normalize({ names: { '0-1': ' x ' }, absent: ['1-2', 'bad'] }).names['0-1'] === 'x' && L.normalize({ absent: ['1-2', 'bad'] }).absent.join() === '1-2');
+}
+
 console.log(`${n - bad}/${n} ผ่าน`);
 process.exit(bad ? 1 : 0);
