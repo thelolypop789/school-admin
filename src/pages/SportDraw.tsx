@@ -7,8 +7,8 @@ import { supabase, errText } from "../lib/supabase";
 import { useSportDraw } from "../lib/useSportDraw";
 import { Field, Modal, ModuleHero } from "../components/ui";
 import {
-  collegeClass, collegeOf, currentPot, drawDone, drawNext, GROUP_NAMES, GROUPS, groupLabel, groupMatches, groupsOf, isSportTeam,
-  knockout, need, PER_GROUP, podium, pot, rankOf, reasonText, remainingInPot, resultOf, sameCollegeMatch, shortCollege, staleResult,
+  collegeClass, currentPot, drawDone, drawNext, GROUPS, groupLabel, groupMatches, groupsOf, isSportTeam,
+  knockout, need, PER_GROUP, podium, pot, rankOf, reasonText, remainingInPot, resultOf, sameCollegeMatch, staleResult,
   standings, teamName, validScore, type DrawState, type DrawStep, type KoMatch, type Match,
 } from "../lib/sportDraw";
 
@@ -45,7 +45,7 @@ export default function SportDraw({ id }: { id: number }) {
         stats={[
           { n: `${s.steps.length}/12`, label: "จับสลากแล้ว" },
           { n: `${played}/${allMatches.length}`, label: "คู่ที่แข่งแล้ว" },
-          { n: champ ? shortCollege(s.colleges[collegeOf(champ.gold)]) + " " + rankOf(champ.gold) : "–", label: "ชนะเลิศ" },
+          { n: champ ? teamName(s, champ.gold, true) : "–", label: "ชนะเลิศ" },
         ]}>
         <div className="mh-tabs" role="tablist">
           {TABS.filter((t) => !t.team || team).map((t) => (
@@ -155,13 +155,13 @@ function DrawPanel({ s, title, canEdit, save, holdPoll }: { s: DrawState; title:
         <div className="sd-pots">
           {([1, 2] as const).map((n) => (
             <div key={n} className={`sd-pot ${p === n ? "on" : ""}`}>
-              <h3>โถ {n} <small>ทีมที่ {n} ของแต่ละสหวิทยาเขต</small></h3>
+              <h3>โถ {n} · ทีมที่ {n} <small>ของแต่ละสหวิทยาเขต{p === n ? " · กำลังจับ" : ""}</small></h3>
               <div className="sd-balls">
                 {pot(s, n).map((t) => {
                   const st = shownSteps.find((x) => x.team === t);
                   return (
                     <span key={t} className={`sd-ball ${collegeClass(t)} ${st ? "out" : ""}`}>
-                      {shortCollege(s.colleges[collegeOf(t)])}{st && <em>{GROUP_NAMES[st.group]}</em>}
+                      {teamName(s, t, true)}{st && <em>{groupLabel(st.group)}</em>}
                     </span>
                   );
                 })}
@@ -174,12 +174,12 @@ function DrawPanel({ s, title, canEdit, save, holdPoll }: { s: DrawState; title:
         <div className="sd-reveal" aria-live="polite">
           {rolling ? (
             <div className="sd-rolling">
-              <small>กำลังจับจากโถ {p}…</small>
+              <small>กำลังจับจากโถ {p} (ทีมที่ {p})…</small>
               <b className={collegeClass(rolling[rollIdx % rolling.length])}>{teamName(s, rolling[rollIdx % rolling.length])}</b>
             </div>
           ) : anim ? (
             <div className="sd-result">
-              <small>ลูกที่ {s.steps.indexOf(anim.step) + 1} · โถ {rankOf(anim.step.team)}</small>
+              <small>ลูกที่ {s.steps.indexOf(anim.step) + 1} · โถ {rankOf(anim.step.team)} (ทีมที่ {rankOf(anim.step.team)})</small>
               <b className={`sd-team-big ${collegeClass(anim.step.team)}`}>{teamName(s, anim.step.team)}</b>
               <ul className="sd-why">
                 {shownSkips.map((k) => (
@@ -192,7 +192,7 @@ function DrawPanel({ s, title, canEdit, save, holdPoll }: { s: DrawState; title:
             <div className="sd-idle"><b>จับสลากครบ 12 ทีมแล้ว</b><small>ดูตารางแข่งในแท็บ รอบแบ่งกลุ่ม</small></div>
           ) : (
             <div className="sd-idle">
-              <small>ลูกที่ {s.steps.length + 1} จาก 12 · โถ {p} เหลือ {p ? remainingInPot(s, p).length : 0} ลูก</small>
+              <small>ลูกที่ {s.steps.length + 1} จาก 12 · โถ {p} (ทีมที่ {p}) เหลือ {p ? remainingInPot(s, p).length : 0} ลูก</small>
               {canEdit
                 ? <button className="btn primary sd-go" onClick={doDraw}><Shuffle size={22} />จับสลาก</button>
                 : <b>รอเจ้าหน้าที่จับสลาก</b>}

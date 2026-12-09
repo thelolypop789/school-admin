@@ -65,7 +65,7 @@ export const allTeams = (s: Pick<DrawState, "colleges">) =>
 export const shortCollege = (name: string) => name.replace(/^สหวิทยาเขต\s*/, "") || name;
 export const teamName = (s: Pick<DrawState, "colleges">, id: string, short = false) => {
   const c = s.colleges[collegeOf(id)] ?? "?";
-  return `${short ? shortCollege(c) : c} ${rankOf(id)}`;
+  return `${short ? shortCollege(c) : c} ที่ ${rankOf(id)}`;
 };
 export const groupLabel = (g: number) => `กลุ่ม ${GROUP_NAMES[g] ?? g + 1}`;
 
