@@ -7,8 +7,8 @@ import { supabase, errText } from "../lib/supabase";
 import { useSportDraw } from "../lib/useSportDraw";
 import { Field, Modal, ModuleHero } from "../components/ui";
 import {
-  collegeClass, collegeOf, currentPot, drawDone, drawNext, GROUP_NAMES, GROUPS, groupLabel, groupMatches, groupsOf, isSportTeam,
-  knockout, need, PER_GROUP, podium, pot, rankOf, reasonText, remainingInPot, resultOf, sameCollegeMatch, shortCollege, staleResult,
+  allTeams, collegeClass, currentPot, drawDone, drawNext, entered, GROUPS, groupLabel, groupMatches, groupsOf, isAbsent, isBye, isSportTeam,
+  knockout, koWinner, need, needsRedraw, PER_GROUP, podium, presentGroupsOf, rankOf, teamId, reasonText, remainingInPot, resultOf, sameCollegeMatch, staleResult,
   standings, teamName, validScore, type DrawState, type DrawStep, type KoMatch, type Match,
 } from "../lib/sportDraw";
 
@@ -41,11 +41,11 @@ export default function SportDraw({ id }: { id: number }) {
     <div className="c-sport">
       <button className="link back-link" onClick={() => navigate("/sports")}><ArrowLeft size={14} /> รายการทั้งหมด</button>
       <ModuleHero mod="c-sport" icon={Trophy} title={row.title}
-        desc={`${s.colleges.length} สหวิทยาเขต × 2 ทีม · ${GROUPS} กลุ่ม กลุ่มละ ${PER_GROUP} · ที่ 1–2 เข้ารอบ 8 ทีม · แข่ง ${s.bestOf} คู่ ชนะ ${need(s.bestOf)}`}
+        desc={`${entered(s).length} ทีม จาก ${s.colleges.length} สหวิทยาเขต · ${GROUPS} กลุ่ม${entered(s).length === GROUPS * PER_GROUP ? ` กลุ่มละ ${PER_GROUP}` : ""} · ที่ 1–2 เข้ารอบ 8 ทีม · แข่ง ${s.bestOf} คู่ ชนะ ${need(s.bestOf)}`}
         stats={[
-          { n: `${s.steps.length}/12`, label: "จับสลากแล้ว" },
+          { n: `${s.steps.filter((x) => !isAbsent(s, x.team)).length}/${entered(s).length}`, label: "จับสลากแล้ว" },
           { n: `${played}/${allMatches.length}`, label: "คู่ที่แข่งแล้ว" },
-          { n: champ ? shortCollege(s.colleges[collegeOf(champ.gold)]) + " " + rankOf(champ.gold) : "–", label: "ชนะเลิศ" },
+          { n: champ ? teamName(s, champ.gold, true) : "–", label: "ชนะเลิศ" },
         ]}>
         <div className="mh-tabs" role="tablist">
           {TABS.filter((t) => !t.team || team).map((t) => (
@@ -155,13 +155,15 @@ function DrawPanel({ s, title, canEdit, save, holdPoll }: { s: DrawState; title:
         <div className="sd-pots">
           {([1, 2] as const).map((n) => (
             <div key={n} className={`sd-pot ${p === n ? "on" : ""}`}>
-              <h3>โถ {n} <small>ทีมที่ {n} ของแต่ละสหวิทยาเขต</small></h3>
+              <h3>โถ {n} · ทีมที่ {n} <small>ของแต่ละสหวิทยาเขต{p === n ? " · กำลังจับ" : ""}</small></h3>
               <div className="sd-balls">
-                {pot(s, n).map((t) => {
+                {s.colleges.map((_, ci) => {
+                  const t = teamId(ci, n);
                   const st = shownSteps.find((x) => x.team === t);
+                  if (isAbsent(s, t)) return <span key={t} className={`sd-ball ${collegeClass(t)} no`} title="ไม่ส่งแข่ง">{teamName(s, t, true)}<em>ไม่ส่งแข่ง</em></span>;
                   return (
                     <span key={t} className={`sd-ball ${collegeClass(t)} ${st ? "out" : ""}`}>
-                      {shortCollege(s.colleges[collegeOf(t)])}{st && <em>{GROUP_NAMES[st.group]}</em>}
+                      {teamName(s, t, true)}{st && <em>{groupLabel(st.group)}</em>}
                     </span>
                   );
                 })}
@@ -174,12 +176,12 @@ function DrawPanel({ s, title, canEdit, save, holdPoll }: { s: DrawState; title:
         <div className="sd-reveal" aria-live="polite">
           {rolling ? (
             <div className="sd-rolling">
-              <small>กำลังจับจากโถ {p}…</small>
+              <small>กำลังจับจากโถ {p} (ทีมที่ {p})…</small>
               <b className={collegeClass(rolling[rollIdx % rolling.length])}>{teamName(s, rolling[rollIdx % rolling.length])}</b>
             </div>
           ) : anim ? (
             <div className="sd-result">
-              <small>ลูกที่ {s.steps.indexOf(anim.step) + 1} · โถ {rankOf(anim.step.team)}</small>
+              <small>ลูกที่ {s.steps.indexOf(anim.step) + 1} · โถ {rankOf(anim.step.team)} (ทีมที่ {rankOf(anim.step.team)})</small>
               <b className={`sd-team-big ${collegeClass(anim.step.team)}`}>{teamName(s, anim.step.team)}</b>
               <ul className="sd-why">
                 {shownSkips.map((k) => (
@@ -189,10 +191,10 @@ function DrawPanel({ s, title, canEdit, save, holdPoll }: { s: DrawState; title:
               </ul>
             </div>
           ) : drawDone(s) ? (
-            <div className="sd-idle"><b>จับสลากครบ 12 ทีมแล้ว</b><small>ดูตารางแข่งในแท็บ รอบแบ่งกลุ่ม</small></div>
+            <div className="sd-idle"><b>จับสลากครบ {entered(s).length} ทีมแล้ว</b><small>ดูตารางแข่งในแท็บ รอบแบ่งกลุ่ม</small></div>
           ) : (
             <div className="sd-idle">
-              <small>ลูกที่ {s.steps.length + 1} จาก 12 · โถ {p} เหลือ {p ? remainingInPot(s, p).length : 0} ลูก</small>
+              <small>ลูกที่ {s.steps.length + 1} จาก {s.steps.filter((x) => isAbsent(s, x.team)).length + entered(s).length} · โถ {p} (ทีมที่ {p}) เหลือ {p ? remainingInPot(s, p).length : 0} ลูก</small>
               {canEdit
                 ? <button className="btn primary sd-go" onClick={doDraw}><Shuffle size={22} />จับสลาก</button>
                 : <b>รอเจ้าหน้าที่จับสลาก</b>}
@@ -215,9 +217,10 @@ function DrawPanel({ s, title, canEdit, save, holdPoll }: { s: DrawState; title:
                   const t = g[k];
                   const isNew = t && anim?.phase === "place" && anim.step.team === t;
                   const clash = t && checking?.with === t;
+                  const out = t && isAbsent(s, t);
                   return (
-                    <li key={k} className={`${t ? collegeClass(t) : "empty"} ${isNew ? "new" : ""} ${clash ? "clash" : ""}`}>
-                      {t ? <><span className="sd-dot" />{teamName(s, t, true)}</> : "–"}
+                    <li key={k} className={`${t ? collegeClass(t) : "empty"} ${isNew ? "new" : ""} ${clash ? "clash" : ""} ${out ? "absent" : ""}`}>
+                      {t ? <><span className="sd-dot" /><span className="sd-name">{teamName(s, t, true)}</span>{out && <em>ไม่ส่งแข่ง</em>}</> : drawDone(s) ? "ว่าง" : "–"}
                     </li>
                   );
                 })}
@@ -227,6 +230,7 @@ function DrawPanel({ s, title, canEdit, save, holdPoll }: { s: DrawState; title:
         })}
       </div>
 
+      {needsRedraw(s) && <RedrawNote s={s} />}
       <p className="sd-rule">
         กติกา: สหวิทยาเขตเดียวกันไม่อยู่กลุ่มเดียวกัน · ทีมที่จับได้ลงกลุ่มที่มีทีมน้อยที่สุดก่อน (เท่ากันเรียง ก ข ค ง) ถ้ากลุ่มนั้นมีสหวิทยาเขตเดียวกันแล้วข้ามไปกลุ่มถัดไป
         · สีเดียวกัน = สหวิทยาเขตเดียวกัน
@@ -259,9 +263,10 @@ function DrawPanel({ s, title, canEdit, save, holdPoll }: { s: DrawState; title:
 // ============================================================ รอบแบ่งกลุ่ม
 function GroupsPanel({ s, canEdit, save }: { s: DrawState; canEdit: boolean; save: Save }) {
   const [edit, setEdit] = useState<Match | null>(null);
-  if (!drawDone(s)) return <p className="empty">ยังจับสลากไม่ครบ ตารางแข่งจะขึ้นเมื่อจับครบ 12 ทีม</p>;
+  if (!drawDone(s)) return <p className="empty">ยังจับสลากไม่ครบ ตารางแข่งจะขึ้นเมื่อจับครบทุกทีม</p>;
   return (
     <>
+      {needsRedraw(s) && <RedrawNote s={s} />}
       <div className="sd-gcards">
         {Array.from({ length: GROUPS }, (_, g) => <GroupCard key={g} s={s} g={g} canEdit={canEdit} onEdit={setEdit} save={save} />)}
       </div>
@@ -274,6 +279,7 @@ function GroupsPanel({ s, canEdit, save }: { s: DrawState; canEdit: boolean; sav
 function GroupCard({ s, g, canEdit, onEdit, save }: { s: DrawState; g: number; canEdit: boolean; onEdit: (m: Match) => void; save: Save }) {
   const st = standings(s, g);
   const ms = groupMatches(s, g);
+  const size = presentGroupsOf(s)[g].length;
   return (
     <div className="card sd-gcard">
       <h3>{groupLabel(g)}{st.complete && !st.unresolved.length && <span className="chip ok">แข่งครบ</span>}</h3>
@@ -289,6 +295,8 @@ function GroupCard({ s, g, canEdit, onEdit, save }: { s: DrawState; g: number; c
           ))}
         </tbody>
       </table>
+      {size === 2 && <p className="muted small">กลุ่มนี้ 2 ทีม เข้ารอบทั้งคู่ แข่งกันเพื่อจัดอันดับ 1–2</p>}
+      {size < 2 && <p className="error small">กลุ่มนี้เหลือ {size} ทีม{size === 1 ? " (เข้ารอบเป็นที่ 1 อีกช่องเป็นบาย)" : ""}</p>}
       {st.note && <p className={`small ${st.unresolved.length ? "error" : "muted"}`}>{st.note}</p>}
       {st.unresolved.length > 0 && canEdit && <TieOrder s={s} g={g} teams={st.unresolved} save={save} />}
       <ul className="sd-matches">
@@ -414,7 +422,7 @@ function BracketPanel({ s, ko, canEdit, save }: { s: DrawState; ko: KoMatch[]; c
       {champ && (
         <div className="card sd-podium">
           <div><small>ชนะเลิศ</small><b>{teamName(s, champ.gold)}</b></div>
-          <div><small>รองชนะเลิศ</small><b>{teamName(s, champ.silver)}</b></div>
+          <div><small>รองชนะเลิศ</small><b>{champ.silver ? teamName(s, champ.silver) : "–"}</b></div>
           <div><small>{s.thirdPlace ? "ที่ 3" : "ที่ 3 ร่วม"}</small><b>{champ.bronze.map((t) => teamName(s, t)).join(" · ") || "–"}</b></div>
         </div>
       )}
@@ -426,11 +434,14 @@ function BracketPanel({ s, ko, canEdit, save }: { s: DrawState; ko: KoMatch[]; c
 
 function KoCard({ s, m, canEdit, onEdit }: { s: DrawState; m: KoMatch; canEdit: boolean; onEdit: (m: Match) => void }) {
   const r = resultOf(s, m);
-  const can = canEdit && m.a && m.b;
+  const bye = isBye(m.a) || isBye(m.b);
+  const w = koWinner(s, m);
+  const can = canEdit && m.a && m.b && !bye;
   const side = (t: string | null, label: string, sc?: number) => (
-    <div className={`sd-ko-side ${t ? collegeClass(t) : "tbd"} ${r && r.winner === t ? "win" : ""} ${r && r.loser === t ? "lose" : ""}`}>
-      {t ? <><span className="sd-dot" /><span>{teamName(s, t, true)}</span></> : <span className="muted">{label}</span>}
-      <b>{sc ?? ""}</b>
+    <div className={`sd-ko-side ${t ? collegeClass(t) : "tbd"} ${w && w === t && !isBye(t) ? "win" : ""} ${w && t && w !== t ? "lose" : ""}`}>
+      {t && isBye(t) ? <span className="muted">บาย (ไม่มีทีม)</span>
+        : t ? <><span className="sd-dot" /><span>{teamName(s, t, true)}</span></> : <span className="muted">{label}</span>}
+      <b>{bye && t && !isBye(t) ? "ผ่าน" : sc ?? ""}</b>
     </div>
   );
   return (
@@ -447,6 +458,8 @@ function KoCard({ s, m, canEdit, onEdit }: { s: DrawState; m: KoMatch; canEdit: 
 function SettingsPanel({ s, title, id, save, reload }: { s: DrawState; title: string; id: number; save: Save; reload: () => void }) {
   const [t, setT] = useState(title);
   const [cols, setCols] = useState(s.colleges);
+  const [names, setNames] = useState<Record<string, string>>(s.names);
+  const [absent, setAbsent] = useState<string[]>(s.absent);
   const [bestOf, setBestOf] = useState(s.bestOf);
   const [third, setThird] = useState(s.thirdPlace);
   const [msg, setMsg] = useState("");
@@ -457,7 +470,7 @@ function SettingsPanel({ s, title, id, save, reload }: { s: DrawState; title: st
 
   const onSave = async () => {
     setMsg(""); setErr("");
-    const e = await save({ ...s, colleges: cols.map((c) => c.trim()), bestOf, thirdPlace: third }, t.trim());
+    const e = await save({ ...s, colleges: cols.map((c) => c.trim()), bestOf, thirdPlace: third, names: Object.fromEntries(Object.entries(names).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v)), absent }, t.trim());
     if (e) setErr(e); else setMsg("บันทึกแล้ว");
   };
   const onReset = async () => {
@@ -475,13 +488,28 @@ function SettingsPanel({ s, title, id, save, reload }: { s: DrawState; title: st
     <div className="card form sd-settings">
       <Field label="ชื่อรายการ"><input value={t} maxLength={120} onChange={(e) => setT(e.target.value)} /></Field>
       <fieldset>
-        <legend>สหวิทยาเขต (แต่ละแห่งมีทีมที่ 1 และที่ 2)</legend>
+        <legend>สหวิทยาเขต · ชื่อโรงเรียนของทีมที่ 1 / ที่ 2 · ติ๊กออกถ้าไม่ส่งแข่ง</legend>
         {cols.map((c, i) => (
-          <div key={i} className="sd-col-input">
-            <span className={`sd-dot ${`col-${i}`}`} />
-            <input value={c} maxLength={80} onChange={(e) => setCols((x) => x.map((y, j) => (j === i ? e.target.value : y)))} aria-label={`สหวิทยาเขตที่ ${i + 1}`} />
+          <div key={i} className="sd-col-block">
+            <div className="sd-col-input">
+              <span className={`sd-dot ${`col-${i}`}`} />
+              <input value={c} maxLength={80} onChange={(e) => setCols((x) => x.map((y, j) => (j === i ? e.target.value : y)))} aria-label={`สหวิทยาเขตที่ ${i + 1}`} />
+            </div>
+            {([1, 2] as const).map((n) => {
+              const id = teamId(i, n);
+              const on = !absent.includes(id);
+              return (
+                <div key={n} className={`sd-team-input ${on ? "" : "off"}`}>
+                  <label className="check"><input type="checkbox" checked={on} onChange={(e) => setAbsent((a) => (e.target.checked ? a.filter((x) => x !== id) : [...a, id]))} /> ที่ {n}</label>
+                  <input value={names[id] ?? ""} maxLength={60} disabled={!on} placeholder={on ? "ชื่อโรงเรียน (ไม่ใส่ก็ได้)" : "ไม่ส่งแข่ง"}
+                    onChange={(e) => setNames((x) => ({ ...x, [id]: e.target.value }))} aria-label={`ชื่อโรงเรียน ${c} ที่ ${n}`} />
+                </div>
+              );
+            })}
           </div>
         ))}
+        {allTeams({ colleges: cols }).filter((x) => !absent.includes(x)).length < GROUPS * 2 && <p className="error small">ทีมส่งแข่งน้อยกว่า 8 ทีม บางคู่ในรอบ 8 ทีมจะเป็นบาย</p>}
+        {s.steps.some((x) => absent.includes(x.team)) && <p className="muted small">ทีมที่จับไปแล้วแต่ติ๊กไม่ส่งแข่ง จะเป็นช่องว่างในกลุ่ม (ไม่ต้องจับใหม่) ยกเว้นทำให้บางกลุ่มเหลือไม่ถึง 2 ทีม</p>}
         {dup && <p className="error small">ชื่อสหวิทยาเขตซ้ำกัน</p>}
       </fieldset>
       <Field label="แข่งแบบทีม กี่คู่" hint={hasResults ? "มีผลการแข่งแล้ว เปลี่ยนไม่ได้" : undefined}>
@@ -508,6 +536,17 @@ function SettingsPanel({ s, title, id, save, reload }: { s: DrawState; title: st
           </div>
         </Modal>
       )}
+    </div>
+  );
+}
+
+/** ผลจับเดิมมีกลุ่มที่เหลือทีมส่งแข่งไม่ถึง 2 ทีม → แนะนำล้างแล้วจับใหม่ (ทำในแท็บ ตั้งค่า) */
+function RedrawNote({ s }: { s: DrawState }) {
+  const g = presentGroupsOf(s).map((x, i) => ({ i, n: x.length })).filter((x) => x.n < 2);
+  return (
+    <div className="error sd-redraw">
+      <b>ควรจับสลากใหม่</b> — {g.map((x) => `${groupLabel(x.i)} เหลือ ${x.n} ทีม`).join(", ")} เพราะมีทีมไม่ส่งแข่ง
+      ใช้ปุ่ม "ล้างผลจับสลาก แล้วจับใหม่" ในแท็บ ตั้งค่า (จับใหม่เฉพาะทีมที่ส่งแข่ง กลุ่มจะได้อย่างน้อย 2 ทีม)
     </div>
   );
 }
