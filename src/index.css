@@ -1572,6 +1572,7 @@ a.btn { text-decoration: none; color: inherit; }
 /* --- สายน็อกเอาต์ --- */
 .sd-bracket-wrap { overflow-x: auto; }
 .sd-bracket { display: grid; grid-template-columns: repeat(4, minmax(190px, 1fr)); gap: 1.2rem; min-width: 820px; }
+.sd-bracket.n3 { grid-template-columns: repeat(3, minmax(190px, 1fr)); min-width: 620px; }
 .sd-col { display: grid; grid-template-rows: auto 1fr; }
 .sd-col h4 { margin: 0 0 .5rem; font-size: .85rem; color: var(--muted); text-align: center; }
 .sd-col-body { display: flex; flex-direction: column; justify-content: space-around; gap: .8rem; }

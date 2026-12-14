@@ -4,14 +4,15 @@ import { hasRole } from "./roles";
 /**
  * จับสลากไขว้สายกีฬา (เริ่มจากเทเบิลเทนนิส): 6 สหวิทยาเขต × 2 ทีม (ที่ 1/ที่ 2) = 12 ทีม → 4 กลุ่ม กลุ่มละ 3
  * กฎ: สหวิทยาเขตเดียวกันห้ามอยู่กลุ่มเดียวกัน · จับโถ 1 (ทีมที่ 1 ทั้ง 6) ก่อน แล้วโถ 2
- * ทีมที่จับได้ลงกลุ่มที่ทีมน้อยที่สุดก่อน (เท่ากัน = ก ข ค ง) ถ้าลงไม่ได้ข้ามไปกลุ่มถัดไป พร้อมเหตุผลบนจอ
- * ที่ 1–2 ของกลุ่มเข้ารอบน็อกเอาต์ 8 ทีม ไขว้มาตรฐาน: ทีมกลุ่มเดียวกันอยู่คนละครึ่งสาย (เจอกันได้แค่รอบชิง)
+ * ทีมที่จับได้ลงกลุ่มที่ทีมน้อยที่สุดก่อน (เท่ากัน = A B C D) ถ้าลงไม่ได้ข้ามไปกลุ่มถัดไป พร้อมเหตุผลบนจอ
+ * รูปแบบน็อกเอาต์ (`ko`): "qf" = ที่ 1–2 ของกลุ่มเข้ารอบ 8 ทีม ไขว้มาตรฐาน (ทีมกลุ่มเดียวกันอยู่คนละครึ่งสาย)
+ *   "sf" = เฉพาะที่ 1 ของกลุ่มเข้ารอบรองชนะเลิศ A1–B1, C1–D1 (ใช้เมื่อกลุ่มส่วนใหญ่มี 2 ทีม)
  * ตรรกะล้วน ไม่มี React/Supabase — เทสต์ด้วย node scripts/test_sport_draw.mjs
  */
 
 export const GROUPS = 4;
 export const PER_GROUP = 3;
-export const GROUP_NAMES = ["ก", "ข", "ค", "ง"];
+export const GROUP_NAMES = ["A", "B", "C", "D"];
 export const DEFAULT_COLLEGES = [
   "สหวิทยาเขตเทสรังษี", "สหวิทยาเขตหนองคาย", "สหวิทยาเขตปทุมเทวาภิบาล",
   "สหวิทยาเขตท่าบ่อ", "สหวิทยาเขตพิสัยสรเดช", "สหวิทยาเขตเบญจพิทย์",
@@ -37,10 +38,16 @@ export type DrawState = {
   names: Record<string, string>;
   /** ทีมที่ไม่ส่งแข่ง (สหวิทยาเขตไม่มีที่ 2) — ไม่อยู่ในโถ ถ้าจับไปแล้วเป็นช่องว่างในกลุ่ม */
   absent: string[];
+  /** รูปแบบน็อกเอาต์: qf = ที่ 1–2 เข้ารอบ 8 ทีม · sf = ที่ 1 เข้ารอบรองชนะเลิศ */
+  ko: KoFormat;
+  /** ผลแบ่งกลุ่มที่จับนอกระบบแล้วนำมาบันทึก (ข้อความแสดงในแท็บ จับสลาก) — ว่าง = จับในระบบ */
+  source: string;
 };
+export type KoFormat = "qf" | "sf";
+export const KO_FORMATS: Record<KoFormat, string> = { qf: "ที่ 1–2 ของกลุ่มเข้ารอบ 8 ทีม (ไขว้สาย)", sf: "ที่ 1 ของกลุ่มเข้ารอบรองชนะเลิศ (A1–B1, C1–D1)" };
 
 export const newState = (colleges = DEFAULT_COLLEGES): DrawState =>
-  ({ v: 1, colleges: [...colleges], bestOf: 5, thirdPlace: false, steps: [], results: {}, tieOrder: {}, names: {}, absent: [] });
+  ({ v: 1, colleges: [...colleges], bestOf: 5, thirdPlace: false, steps: [], results: {}, tieOrder: {}, names: {}, absent: [], ko: "qf", source: "" });
 
 /** อ่าน state จาก DB อย่างระวัง (ข้อมูลเก่า/ผิดรูปไม่ทำให้หน้าแตก) */
 export function normalize(raw: unknown): DrawState {
@@ -58,6 +65,8 @@ export function normalize(raw: unknown): DrawState {
     names: s.names && typeof s.names === "object"
       ? Object.fromEntries(Object.entries(s.names).filter(([, v]) => typeof v === "string" && v.trim()).map(([k, v]) => [k, v.trim()])) : {},
     absent: Array.isArray(s.absent) ? s.absent.filter((x) => typeof x === "string" && /^\d+-[12]$/.test(x)) : [],
+    ko: s.ko === "sf" ? "sf" : "qf",
+    source: typeof s.source === "string" ? s.source.trim() : "",
   };
 }
 
@@ -128,7 +137,7 @@ export function feasible(groups: string[][], rest: string[]): boolean {
   return false;
 }
 
-/** ลำดับกลุ่มที่จะดูสำหรับลูกถัดไป: ทีมน้อยก่อน เท่ากันเรียง ก ข ค ง (กลุ่มเต็มไม่ดู) */
+/** ลำดับกลุ่มที่จะดูสำหรับลูกถัดไป: ทีมน้อยก่อน เท่ากันเรียง A B C D (กลุ่มเต็มไม่ดู) */
 export function examineOrder(groups: string[][]): number[] {
   return groups.map((g, i) => ({ i, n: g.length })).filter((x) => x.n < PER_GROUP)
     .sort((a, b) => a.n - b.n || a.i - b.i).map((x) => x.i);
@@ -300,28 +309,40 @@ export function koLoser(s: DrawState, m: Match): string | null {
 }
 
 // ---------- น็อกเอาต์ ----------
-/** ไขว้มาตรฐาน: ครึ่งบน ก1–ข2, ค1–ง2 · ครึ่งล่าง ข1–ก2, ง1–ค2 (ทีมกลุ่มเดียวกันอยู่คนละครึ่ง) */
+/** ไขว้มาตรฐาน: ครึ่งบน A1–B2, C1–D2 · ครึ่งล่าง B1–A2, D1–C2 (ทีมกลุ่มเดียวกันอยู่คนละครึ่ง) */
 export const QF_SEEDS: [[number, 1 | 2], [number, 1 | 2]][] = [
   [[0, 1], [1, 2]], [[2, 1], [3, 2]], [[1, 1], [0, 2]], [[3, 1], [2, 2]],
 ];
 export const seedLabel = ([g, p]: [number, 1 | 2]) => `ที่ ${p} ${groupLabel(g)}`;
 export type KoMatch = Match & { round: "qf" | "sf" | "f" | "3p"; from: [string, string] };
 
+/** แบบ sf: ที่ 1 ของกลุ่มเจอกันในรอบรองชนะเลิศ */
+export const SF_SEEDS: [[number, 1 | 2], [number, 1 | 2]][] = [[[0, 1], [1, 1]], [[2, 1], [3, 1]]];
+
 export function knockout(s: DrawState): KoMatch[] {
+  const win = (m: KoMatch) => koWinner(s, m);
+  const lose = (m: KoMatch) => koLoser(s, m);
+  const tail = (sf: KoMatch[]): KoMatch[] => {
+    const f: KoMatch = { id: "f", round: "f", label: "รอบชิงชนะเลิศ", a: win(sf[0]), b: win(sf[1]), from: ["ผู้ชนะรองฯ คู่ที่ 1", "ผู้ชนะรองฯ คู่ที่ 2"] };
+    const out = [...sf, f];
+    if (s.thirdPlace) out.push({ id: "3p", round: "3p", label: "ชิงที่ 3", a: lose(sf[0]), b: lose(sf[1]), from: ["ผู้แพ้รองฯ คู่ที่ 1", "ผู้แพ้รองฯ คู่ที่ 2"] });
+    return out;
+  };
+  if (s.ko === "sf") {
+    return tail(SF_SEEDS.map(([x, y], i) => ({
+      id: `sf${i + 1}`, round: "sf", label: `รอบรองชนะเลิศ คู่ที่ ${i + 1}`,
+      a: qualifier(s, x[0], x[1]), b: qualifier(s, y[0], y[1]), from: [seedLabel(x), seedLabel(y)],
+    })));
+  }
   const qf: KoMatch[] = QF_SEEDS.map(([x, y], i) => ({
     id: `qf${i + 1}`, round: "qf", label: `รอบ 8 ทีม คู่ที่ ${i + 1}`,
     a: qualifier(s, x[0], x[1]), b: qualifier(s, y[0], y[1]), from: [seedLabel(x), seedLabel(y)],
   }));
-  const win = (m: KoMatch) => koWinner(s, m);
-  const lose = (m: KoMatch) => koLoser(s, m);
   const sf: KoMatch[] = [0, 1].map((i) => ({
     id: `sf${i + 1}`, round: "sf", label: `รอบรองชนะเลิศ คู่ที่ ${i + 1}`,
     a: win(qf[i * 2]), b: win(qf[i * 2 + 1]), from: [`ผู้ชนะคู่ที่ ${i * 2 + 1}`, `ผู้ชนะคู่ที่ ${i * 2 + 2}`],
   }));
-  const f: KoMatch = { id: "f", round: "f", label: "รอบชิงชนะเลิศ", a: win(sf[0]), b: win(sf[1]), from: ["ผู้ชนะรองฯ คู่ที่ 1", "ผู้ชนะรองฯ คู่ที่ 2"] };
-  const out = [...qf, ...sf, f];
-  if (s.thirdPlace) out.push({ id: "3p", round: "3p", label: "ชิงที่ 3", a: lose(sf[0]), b: lose(sf[1]), from: ["ผู้แพ้รองฯ คู่ที่ 1", "ผู้แพ้รองฯ คู่ที่ 2"] });
-  return out;
+  return [...qf, ...tail(sf)];
 }
 
 /** อันดับสุดท้าย (เมื่อมีผลชิงแล้ว) */
