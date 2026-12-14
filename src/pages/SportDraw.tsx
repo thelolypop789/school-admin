@@ -9,7 +9,7 @@ import { Field, Modal, ModuleHero } from "../components/ui";
 import {
   allTeams, collegeClass, currentPot, drawDone, drawNext, entered, GROUPS, groupLabel, groupMatches, groupsOf, isAbsent, isBye, isSportTeam,
   knockout, koWinner, need, needsRedraw, PER_GROUP, podium, presentGroupsOf, rankOf, teamId, reasonText, remainingInPot, resultOf, sameCollegeMatch, staleResult,
-  standings, teamName, validScore, type DrawState, type DrawStep, type KoMatch, type Match,
+  KO_FORMATS, standings, teamName, validScore, type DrawState, type KoFormat, type DrawStep, type KoMatch, type Match,
 } from "../lib/sportDraw";
 
 type Tab = "draw" | "groups" | "bracket" | "settings";
@@ -41,7 +41,7 @@ export default function SportDraw({ id }: { id: number }) {
     <div className="c-sport">
       <button className="link back-link" onClick={() => navigate("/sports")}><ArrowLeft size={14} /> รายการทั้งหมด</button>
       <ModuleHero mod="c-sport" icon={Trophy} title={row.title}
-        desc={`${entered(s).length} ทีม จาก ${s.colleges.length} สหวิทยาเขต · ${GROUPS} กลุ่ม${entered(s).length === GROUPS * PER_GROUP ? ` กลุ่มละ ${PER_GROUP}` : ""} · ที่ 1–2 เข้ารอบ 8 ทีม · แข่ง ${s.bestOf} คู่ ชนะ ${need(s.bestOf)}`}
+        desc={`${entered(s).length} ทีม จาก ${s.colleges.length} สหวิทยาเขต · ${GROUPS} กลุ่ม${entered(s).length === GROUPS * PER_GROUP ? ` กลุ่มละ ${PER_GROUP}` : ""} · ${s.ko === "sf" ? "ที่ 1 เข้ารอบรองชนะเลิศ" : "ที่ 1–2 เข้ารอบ 8 ทีม"} · แข่ง ${s.bestOf} คู่ ชนะ ${need(s.bestOf)}`}
         stats={[
           { n: `${s.steps.filter((x) => !isAbsent(s, x.team)).length}/${entered(s).length}`, label: "จับสลากแล้ว" },
           { n: `${played}/${allMatches.length}`, label: "คู่ที่แข่งแล้ว" },
@@ -231,10 +231,14 @@ function DrawPanel({ s, title, canEdit, save, holdPoll }: { s: DrawState; title:
       </div>
 
       {needsRedraw(s) && <RedrawNote s={s} />}
-      <p className="sd-rule">
-        กติกา: สหวิทยาเขตเดียวกันไม่อยู่กลุ่มเดียวกัน · ทีมที่จับได้ลงกลุ่มที่มีทีมน้อยที่สุดก่อน (เท่ากันเรียง ก ข ค ง) ถ้ากลุ่มนั้นมีสหวิทยาเขตเดียวกันแล้วข้ามไปกลุ่มถัดไป
-        · สีเดียวกัน = สหวิทยาเขตเดียวกัน
-      </p>
+      {s.source ? (
+        <p className="sd-rule">{s.source} · สีเดียวกัน = สหวิทยาเขตเดียวกัน</p>
+      ) : (
+        <p className="sd-rule">
+          กติกา: สหวิทยาเขตเดียวกันไม่อยู่กลุ่มเดียวกัน · ทีมที่จับได้ลงกลุ่มที่มีทีมน้อยที่สุดก่อน (เท่ากันเรียง A B C D) ถ้ากลุ่มนั้นมีสหวิทยาเขตเดียวกันแล้วข้ามไปกลุ่มถัดไป
+          · สีเดียวกัน = สหวิทยาเขตเดียวกัน
+        </p>
+      )}
 
       {!stage && (
         <div className="sd-bar">
@@ -242,7 +246,7 @@ function DrawPanel({ s, title, canEdit, save, holdPoll }: { s: DrawState; title:
         </div>
       )}
 
-      {!stage && s.steps.length > 0 && (
+      {!stage && s.steps.length > 0 && !s.source && (
         <details className="card sd-log">
           <summary>บันทึกการจับสลากทีละลูก ({s.steps.length})</summary>
           <ol>
@@ -393,11 +397,12 @@ function BracketPanel({ s, ko, canEdit, save }: { s: DrawState; ko: KoMatch[]; c
   const [edit, setEdit] = useState<Match | null>(null);
   const champ = podium(s);
   const col = (r: KoMatch["round"]) => ko.filter((m) => m.round === r);
+  const rounds = (["qf", "sf", "f"] as const).filter((r) => col(r).length);
   return (
     <>
       <div className="card sd-bracket-wrap">
-        <div className="sd-bracket">
-          {(["qf", "sf", "f"] as const).map((r) => (
+        <div className={`sd-bracket n${rounds.length + 1}`}>
+          {rounds.map((r) => (
             <div key={r} className={`sd-col ${r}`}>
               <h4>{r === "qf" ? "รอบ 8 ทีม" : r === "sf" ? "รองชนะเลิศ" : "ชิงชนะเลิศ"}</h4>
               <div className="sd-col-body">
@@ -426,7 +431,9 @@ function BracketPanel({ s, ko, canEdit, save }: { s: DrawState; ko: KoMatch[]; c
           <div><small>{s.thirdPlace ? "ที่ 3" : "ที่ 3 ร่วม"}</small><b>{champ.bronze.map((t) => teamName(s, t)).join(" · ") || "–"}</b></div>
         </div>
       )}
-      <p className="muted small">ไขว้สาย: ครึ่งบน ก1–ข2, ค1–ง2 · ครึ่งล่าง ข1–ก2, ง1–ค2 — ทีมกลุ่มเดียวกันอยู่คนละครึ่งสาย จะเจอกันอีกได้แค่รอบชิงชนะเลิศ{s.thirdPlace ? "" : " · ไม่มีชิงที่ 3 (ผู้แพ้รองฯ ได้ที่ 3 ร่วม)"}</p>
+      <p className="muted small">{s.ko === "sf"
+        ? "ที่ 1 ของแต่ละกลุ่มเข้ารอบรองชนะเลิศ: ที่ 1 กลุ่ม A พบ ที่ 1 กลุ่ม B · ที่ 1 กลุ่ม C พบ ที่ 1 กลุ่ม D"
+        : "ไขว้สาย: ครึ่งบน A1–B2, C1–D2 · ครึ่งล่าง B1–A2, D1–C2 — ทีมกลุ่มเดียวกันอยู่คนละครึ่งสาย จะเจอกันอีกได้แค่รอบชิงชนะเลิศ"}{s.thirdPlace ? "" : " · ไม่มีชิงที่ 3 (ผู้แพ้รองฯ ได้ที่ 3 ร่วม)"}</p>
       {edit && <ScoreModal s={s} m={edit} save={save} onClose={() => setEdit(null)} />}
     </>
   );
@@ -462,6 +469,7 @@ function SettingsPanel({ s, title, id, save, reload }: { s: DrawState; title: st
   const [absent, setAbsent] = useState<string[]>(s.absent);
   const [bestOf, setBestOf] = useState(s.bestOf);
   const [third, setThird] = useState(s.thirdPlace);
+  const [koFmt, setKoFmt] = useState<KoFormat>(s.ko);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [confirm, setConfirm] = useState<"reset" | "delete" | null>(null);
@@ -470,7 +478,7 @@ function SettingsPanel({ s, title, id, save, reload }: { s: DrawState; title: st
 
   const onSave = async () => {
     setMsg(""); setErr("");
-    const e = await save({ ...s, colleges: cols.map((c) => c.trim()), bestOf, thirdPlace: third, names: Object.fromEntries(Object.entries(names).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v)), absent }, t.trim());
+    const e = await save({ ...s, colleges: cols.map((c) => c.trim()), bestOf, thirdPlace: third, ko: koFmt, names: Object.fromEntries(Object.entries(names).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v)), absent }, t.trim());
     if (e) setErr(e); else setMsg("บันทึกแล้ว");
   };
   const onReset = async () => {
@@ -508,13 +516,18 @@ function SettingsPanel({ s, title, id, save, reload }: { s: DrawState; title: st
             })}
           </div>
         ))}
-        {allTeams({ colleges: cols }).filter((x) => !absent.includes(x)).length < GROUPS * 2 && <p className="error small">ทีมส่งแข่งน้อยกว่า 8 ทีม บางคู่ในรอบ 8 ทีมจะเป็นบาย</p>}
+        {koFmt === "qf" && allTeams({ colleges: cols }).filter((x) => !absent.includes(x)).length < GROUPS * 2 && <p className="error small">ทีมส่งแข่งน้อยกว่า 8 ทีม บางคู่ในรอบ 8 ทีมจะเป็นบาย</p>}
         {s.steps.some((x) => absent.includes(x.team)) && <p className="muted small">ทีมที่จับไปแล้วแต่ติ๊กไม่ส่งแข่ง จะเป็นช่องว่างในกลุ่ม (ไม่ต้องจับใหม่) ยกเว้นทำให้บางกลุ่มเหลือไม่ถึง 2 ทีม</p>}
         {dup && <p className="error small">ชื่อสหวิทยาเขตซ้ำกัน</p>}
       </fieldset>
       <Field label="แข่งแบบทีม กี่คู่" hint={hasResults ? "มีผลการแข่งแล้ว เปลี่ยนไม่ได้" : undefined}>
         <select value={bestOf} disabled={hasResults} onChange={(e) => setBestOf(Number(e.target.value))}>
           {[3, 5, 7].map((n) => <option key={n} value={n}>{n} คู่ (ชนะ {need(n)})</option>)}
+        </select>
+      </Field>
+      <Field label="ผู้เข้ารอบน็อกเอาต์" hint={hasResults ? "มีผลการแข่งแล้ว เปลี่ยนไม่ได้" : undefined}>
+        <select value={koFmt} disabled={hasResults} onChange={(e) => setKoFmt(e.target.value as KoFormat)}>
+          {(Object.keys(KO_FORMATS) as KoFormat[]).map((k) => <option key={k} value={k}>{KO_FORMATS[k]}</option>)}
         </select>
       </Field>
       <label className="check"><input type="checkbox" checked={third} onChange={(e) => setThird(e.target.checked)} /> มีนัดชิงที่ 3 (ไม่ติ๊ก = ที่ 3 ร่วม)</label>

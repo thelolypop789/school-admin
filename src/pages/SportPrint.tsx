@@ -63,7 +63,7 @@ export default function SportPrint({ id }: { id: number }) {
               </tbody>
             </table>
 
-            <h3>รอบน็อกเอาต์ (ไขว้สาย)</h3>
+            <h3>{s.ko === "sf" ? "รอบรองชนะเลิศและชิงชนะเลิศ" : "รอบน็อกเอาต์ (ไขว้สาย)"}</h3>
             <table className="sd-print-table">
               <thead><tr><th>รอบ</th><th>ทีม</th><th>ผล</th><th>ทีม</th></tr></thead>
               <tbody>
@@ -81,7 +81,7 @@ export default function SportPrint({ id }: { id: number }) {
           </>
         )}
 
-        {s.steps.length > 0 && <StepLog s={s} />}
+        {s.source ? <p className="muted">{s.source}</p> : s.steps.length > 0 && <StepLog s={s} />}
 
         <div className="sd-print-sign">
           <div>ลงชื่อ ........................................ ผู้จับสลาก</div>

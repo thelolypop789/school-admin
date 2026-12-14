@@ -152,5 +152,24 @@ for (let seed = 1; seed <= 1000; seed++) {
   t('normalize keeps names/absent', L.normalize({ names: { '0-1': ' x ' }, absent: ['1-2', 'bad'] }).names['0-1'] === 'x' && L.normalize({ absent: ['1-2', 'bad'] }).absent.join() === '1-2');
 }
 
+// แบบ sf: เฉพาะที่ 1 ของกลุ่มเข้ารอบรอง A1–B1, C1–D1 (กลุ่ม 2–3 ทีม)
+{
+  const s = mk([['0-1', '1-2', '2-2'], ['1-1', '0-2'], ['2-1', '4-2'], ['3-1', '4-1']]);
+  s.absent = ['3-2', '5-1', '5-2']; s.ko = 'sf';
+  const ko0 = L.knockout(s);
+  t('sf format no qf', !ko0.some((m) => m.round === 'qf') && ko0.filter((m) => m.round === 'sf').length === 2 && ko0.some((m) => m.id === 'f'));
+  t('sf seeds labels', ko0[0].from.join() === 'ที่ 1 กลุ่ม A,ที่ 1 กลุ่ม B' && ko0[1].from.join() === 'ที่ 1 กลุ่ม C,ที่ 1 กลุ่ม D');
+  for (let gi = 0; gi < 4; gi++) for (const m of L.groupMatches(s, gi)) s.results[m.id] = { a: m.a, b: m.b, sa: 3, sb: 0 };
+  const ko = L.knockout(s);
+  const w = [0, 1, 2, 3].map((g) => L.qualifier(s, g, 1));
+  t('sf filled by group winners', ko[0].a === w[0] && ko[0].b === w[1] && ko[1].a === w[2] && ko[1].b === w[3] && w.every((x) => x && x !== L.BYE));
+  s.results.sf1 = { a: ko[0].a, b: ko[0].b, sa: 3, sb: 1 }; s.results.sf2 = { a: ko[1].a, b: ko[1].b, sa: 0, sb: 3 };
+  const f = L.knockout(s).find((m) => m.id === 'f');
+  s.results.f = { a: f.a, b: f.b, sa: 3, sb: 2 };
+  const pd = L.podium(s);
+  t('sf podium', pd && pd.gold === w[0] && pd.silver === w[3] && pd.bronze.length === 2);
+  t('normalize ko/source', L.normalize({ ko: 'sf', source: ' x ' }).ko === 'sf' && L.normalize({ ko: 'zz' }).ko === 'qf' && L.normalize({ source: ' x ' }).source === 'x');
+}
+
 console.log(`${n - bad}/${n} ผ่าน`);
 process.exit(bad ? 1 : 0);
