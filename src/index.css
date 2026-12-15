@@ -1683,7 +1683,7 @@ a.btn { text-decoration: none; color: inherit; }
 .sc-refcode b { font-size: 1.6rem; letter-spacing: .12em; color: var(--sport-k); font-variant-numeric: tabular-nums; }
 .sc-refcode-big { text-align: center; font-size: 1.1rem; margin: 0; }
 .sc-refcode-big b { font-size: 2rem; letter-spacing: .15em; color: var(--sport-k); }
-.sc-back { display: inline-flex; align-items: center; color: #fff; text-decoration: none; font-weight: 600; margin-left: -.3rem; }
+.sc-entry-top .sc-back { display: inline-flex; align-items: center; color: #fff; text-decoration: none; font-weight: 600; margin-left: -.3rem; }
 .sc-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: .7rem; padding: 1rem; }
 .sc-card { display: grid; gap: .25rem; align-content: start; min-height: 7.5rem; text-align: left; padding: 1rem 1.1rem; border-radius: 20px; border: 0; background: var(--surface); box-shadow: 0 1px 3px rgb(0 0 0 / .08); font: inherit; color: inherit; cursor: pointer; }
 .sc-card > b { font-size: 1.5rem; }
@@ -1714,7 +1714,7 @@ a.btn { text-decoration: none; color: inherit; }
 .sc-banner { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .55rem .8rem; border-radius: 12px; background: #fff4d6; color: #6b4a00; font-weight: 700; }
 .sc-banner button { display: inline-flex; align-items: center; gap: .3rem; border: 0; border-radius: 999px; padding: .35rem .8rem; background: #6b4a00; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
 .sc-zones { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
-.sc-zone { display: grid; grid-template-rows: auto 1fr auto; justify-items: center; align-items: center; gap: .3rem; min-height: min(56dvh, 460px); padding: .9rem .5rem; border: 0; border-radius: 22px;
+.sc-zone { display: grid; grid-template-rows: auto auto 1fr auto; justify-items: center; align-items: center; gap: .3rem; min-height: min(56dvh, 460px); padding: .9rem .5rem; border: 0; border-radius: 22px;
   background: linear-gradient(160deg, var(--sport-a, #1d4ed8), #0b2a6b); color: #fff; font: inherit; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: transform .08s; }
 .sc-zone.b { background: linear-gradient(160deg, #b4233a, #6e0f22); }
 .sc-zone:active:not(:disabled) { transform: scale(.97); }
@@ -1722,9 +1722,13 @@ a.btn { text-decoration: none; color: inherit; }
 .sc-zone.win { opacity: 1; box-shadow: inset 0 0 0 4px #ffd166; }
 .sc-zname { display: flex; align-items: center; gap: .4rem; font-weight: 700; font-size: clamp(.95rem, 3.6vw, 1.4rem); text-align: center; line-height: 1.25; }
 .sc-dot { width: .7em; height: .7em; border-radius: 50%; background: #ffd166; flex: none; box-shadow: 0 0 .4em #ffd166; }
+.sc-serve-pill { min-height: 1.8em; padding: .2rem .75rem; border-radius: 999px; background: #ffd166; color: #3b2a00; font-weight: 700; font-size: clamp(.85rem, 3.2vw, 1.1rem); }
+.sc-serve-pill.off { visibility: hidden; }
+.sc-serve-pill.new { animation: sc-serve-new 1.2s ease-out 2; }
+@keyframes sc-serve-new { 0% { transform: scale(1.25); box-shadow: 0 0 0 0 rgb(255 209 102 / .9); } 100% { transform: scale(1); box-shadow: 0 0 0 14px rgb(255 209 102 / 0); } }
 .sc-zpts { font-size: clamp(5rem, 26vw, 12rem); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
 .sc-zgames { font-size: 1.05rem; padding: .15rem .8rem; border-radius: 999px; background: rgb(255 255 255 / .18); }
-.sc-tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+.sc-tools { display: grid; grid-template-columns: repeat(2, 1fr); gap: .5rem; }
 .sc-btn { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-height: 48px; padding: .5rem .7rem; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
 .sc-btn:disabled { opacity: .45; cursor: default; }
 .sc-btn.primary { background: var(--brand); border-color: transparent; color: #fff; }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeftRight, Check, ChevronLeft, Maximize2, Minimize2, RotateCcw, Trophy, Wifi, WifiOff } from "lucide-react";
+import { ArrowLeftRight, Check, Repeat, ChevronLeft, Maximize2, Minimize2, RotateCcw, Trophy, Wifi, WifiOff } from "lucide-react";
 import { SCHOOL_NAME } from "../lib/brand";
 import { supabase } from "../lib/supabase";
 import { displayName, normalize, playableMatches, type DrawState } from "../lib/sportDraw";
@@ -372,6 +372,12 @@ function Scoring({ live, push, token, court, reload }: { live: Live; push: (l: L
   const [err, setErr] = useState("");
   const left: Side = live.swap ? "b" : "a";
   const right: Side = live.swap ? "a" : "b";
+  // ผู้เสิร์ฟ: ลูกที่เท่าไรของรอบ (คนละ 2 ลูก; 10–10 คนละลูก) + เพิ่งเปลี่ยนมือหรือไม่
+  const deuce = d.cur[0] >= 10 && d.cur[1] >= 10;
+  const serveNo = deuce ? 0 : ((d.cur[0] + d.cur[1]) % 2) + 1;
+  const prevServer = live.log ? derive({ ...live, log: live.log.slice(0, -1) }).server : null;
+  const serveChanged = !!d.server && !!prevServer && prevServer !== d.server;
+  const flipServe = () => push({ ...live, first: live.first === "a" ? "b" : "a", noServe: false, at: Date.now() });
 
   if (!live.first && !live.noServe && !live.log) {
     return (
@@ -394,6 +400,9 @@ function Scoring({ live, push, token, court, reload }: { live: Live; push: (l: L
     return (
       <button className={`sc-zone ${s} ${d.winner === s ? "win" : ""}`} disabled={d.finished} onClick={() => push(addPoint(live, s))}>
         <span className="sc-zname">{d.server === s && <i className="sc-dot" title="เสิร์ฟ" />}{s === "a" ? live.an : live.bn}</span>
+        {d.server === s
+          ? <span key={live.log?.length ?? 0} className={`sc-serve-pill${serveChanged ? " new" : ""}`}>{serveChanged ? "เปลี่ยนเสิร์ฟ" : "เสิร์ฟ"}{serveNo ? ` · ลูกที่ ${serveNo}/2` : " · ลูกละครั้ง"}</span>
+          : <span className="sc-serve-pill off" aria-hidden />}
         <span className="sc-zpts">{d.finished ? d.won[i] : d.cur[i]}</span>
         <span className="sc-zgames">{d.finished ? "เกมที่ชนะ" : `เกม ${d.won[i]}`}</span>
       </button>
@@ -431,6 +440,7 @@ function Scoring({ live, push, token, court, reload }: { live: Live; push: (l: L
       <div className="sc-tools">
         <button className="sc-btn" disabled={!live.log} onClick={() => push(undo(live))}><RotateCcw size={18} />ย้อนแต้ม</button>
         <button className="sc-btn" onClick={() => push({ ...live, swap: !live.swap, at: Date.now() })}><ArrowLeftRight size={18} />สลับฝั่ง</button>
+        <button className="sc-btn" disabled={d.finished} onClick={flipServe}><Repeat size={18} />สลับผู้เสิร์ฟ</button>
         <button className="sc-btn" onClick={() => setConfirmNew(true)}>เลือกคู่อื่น</button>
       </div>
       {confirmNew && (
@@ -440,7 +450,7 @@ function Scoring({ live, push, token, court, reload }: { live: Live; push: (l: L
           <button className="sc-btn" onClick={() => setConfirmNew(false)}>ยกเลิก</button>
         </div>
       )}
-      <p className="muted small sc-help">แตะฝั่งที่ได้แต้ม · กดผิดกด "ย้อนแต้ม" · ป้ายคะแนนของโต๊ะนี้: {window.location.origin}/board/{court}</p>
+      <p className="muted small sc-help">แตะฝั่งที่ได้แต้ม · กดผิดกด "ย้อนแต้ม" · ผู้เสิร์ฟไม่ตรงกับในสนาม กด "สลับผู้เสิร์ฟ" · ป้ายคะแนนของโต๊ะนี้: {window.location.origin}/board/{court}</p>
     </div>
   );
 }
