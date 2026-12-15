@@ -5,10 +5,13 @@
 //   { action: "live", token, live }                    บันทึกสถานะคู่ที่กำลังแข่ง (ทุกแต้ม) → version
 //   { action: "finish", token, draw, match, a, b, sa, sb }  จบคู่ → ผลเข้าตารางกลุ่ม/สาย
 //   { action: "board", court }                         คะแนนสดของโต๊ะ (ป้ายคะแนน)
+//   { action: "courts" }                               การ์ดโต๊ะทั้งหมด (หน้ากรรมการ /score และเลือกป้ายคะแนน /board)
+//   { action: "login", court, code }                   รหัสกรรมการ 6 หลัก → token ของโต๊ะ (ผิดเกิน 10 ครั้ง/15 นาที/IP = rate_limited)
 // token = รหัส 32 ตัวที่ผู้จัดการแข่งขันเปิดในหน้า /sports (หมดอายุได้ ปิดได้)
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const sb = createClient(Deno.env.get("SUPABASE_URL")!, SERVICE, { auth: { persistSession: false } });
 
 const ORIGINS = new Set([
   "https://school-admin-fromauto.vercel.app",
@@ -16,7 +19,13 @@ const ORIGINS = new Set([
   "http://localhost:4173",
   ...(Deno.env.get("APP_URL") ? [Deno.env.get("APP_URL")!.replace(/\/+$/, "")] : []),
 ]);
-const KNOWN = ["not_found", "bad_request", "bad_score"];
+const KNOWN = ["not_found", "bad_request", "bad_score", "bad_code", "rate_limited"];
+
+async function ipHash(req: Request): Promise<string> {
+  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || req.headers.get("cf-connecting-ip") || "unknown";
+  const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${SERVICE.slice(-16)}:score:${ip}`)));
+  return Array.from(h.slice(0, 16), (b) => b.toString(16).padStart(2, "0")).join("");
+}
 
 function cors(origin: string | null) {
   return {
@@ -52,6 +61,21 @@ Deno.serve(async (req) => {
     const { data, error } = await sb.rpc("sport_score_board", { p_court: court });
     if (error) return fail(error.message);
     return data ? json(data, 200, origin) : json({ error: "not_found" }, 404, origin);
+  }
+
+  if (b.action === "courts") {
+    const { data, error } = await sb.rpc("sport_score_courts");
+    if (error) return fail(error.message);
+    return json({ courts: data ?? [] }, 200, origin);
+  }
+
+  if (b.action === "login") {
+    const court = int(b.court), code = str(b.code, 12);
+    if (!(court >= 1 && court <= 40) || !/^\d{6}$/.test(code)) return json({ error: "bad_code" }, 400, origin);
+    const { data, error } = await sb.rpc("sport_score_login", { p_court: court, p_code: code, p_ip_hash: await ipHash(req) });
+    if (error) return fail(error.message);
+    const r = data as { token?: string; error?: string };
+    return r.token ? json({ token: r.token }, 200, origin) : json({ error: r.error ?? "server_error" }, r.error ? 400 : 500, origin);
   }
 
   const token = str(b.token, 64);

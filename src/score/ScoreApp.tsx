@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeftRight, Check, ChevronLeft, Maximize2, Minimize2, RotateCcw, Trophy, Wifi, WifiOff } from "lucide-react";
+import { ArrowLeftRight, Check, Repeat, ChevronLeft, Maximize2, Minimize2, RotateCcw, Trophy, Wifi, WifiOff } from "lucide-react";
 import { SCHOOL_NAME } from "../lib/brand";
 import { supabase } from "../lib/supabase";
 import { displayName, normalize, playableMatches, type DrawState } from "../lib/sportDraw";
 import { addPoint, derive, finalScore, hasMatch, need, normalizeLive, undo, type Live, type Side } from "../lib/score";
-import { ApiError, call } from "./api";
+import { ApiError, call, forgetToken, saveCode, saveToken, savedCode, savedToken } from "./api";
 
 /** กรอกคะแนนสด /score/<token> และป้ายคะแนนจอเดี่ยว /board/<โต๊ะ> — ไม่ต้องล็อกอิน คุยกับ edge function sport-score */
 export default function ScoreApp() {
@@ -13,10 +13,102 @@ export default function ScoreApp() {
   const court = Number(path.match(/^\/board\/(\d{1,2})\/?$/)?.[1]);
   if (token) return <Entry token={token} />;
   if (court >= 1) return <Board court={court} />;
+  if (/^\/score\/?$/.test(path)) return <Courts mode="score" />;
+  if (/^\/board\/?$/.test(path)) return <Courts mode="board" />;
   return (
     <div className="sc-app sc-msg">
       <Trophy size={40} />
-      <p>ลิงก์ไม่ถูกต้อง — ใช้ลิงก์กรอกคะแนนหรือป้ายคะแนนที่ได้จากเจ้าหน้าที่</p>
+      <p>ลิงก์ไม่ถูกต้อง</p>
+      <a className="sc-btn primary" href="/score">ไปหน้าเลือกโต๊ะ</a>
+    </div>
+  );
+}
+
+// ============================================================ การ์ดเลือกโต๊ะ (/score = กรรมการ, /board = ป้ายคะแนน)
+type CourtCard = { id: number; label: string; live: unknown };
+
+function Courts({ mode }: { mode: "score" | "board" }) {
+  const [courts, setCourts] = useState<CourtCard[] | null>(null);
+  const [err, setErr] = useState("");
+  const [ask, setAsk] = useState<CourtCard | null>(null);
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [codeErr, setCodeErr] = useState("");
+
+  useEffect(() => {
+    document.title = `${mode === "score" ? "กรอกคะแนน" : "ป้ายคะแนน"} · ${SCHOOL_NAME}`;
+    let off = false;
+    const get = () => call<{ courts: CourtCard[] }>({ action: "courts" })
+      .then((d) => { if (!off) { setCourts(d.courts); setErr(""); } }, (e) => { if (!off) setErr((e as Error).message); });
+    get();
+    const t = setInterval(get, 10000);
+    return () => { off = true; clearInterval(t); };
+  }, [mode]);
+
+  const login = async (c: CourtCard, k: string) => {
+    setBusy(true); setCodeErr("");
+    try {
+      const r = await call<{ token: string }>({ action: "login", court: c.id, code: k });
+      saveCode(k); saveToken(c.id, r.token);
+      window.location.assign(`/score/${r.token}`);
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "bad_code") saveCode(null);
+      setCodeErr((e as Error).message); setAsk(c); setBusy(false);
+    }
+  };
+
+  const open = (c: CourtCard) => {
+    if (mode === "board") { window.location.assign(`/board/${c.id}`); return; }
+    const t = savedToken(c.id);
+    if (t) { window.location.assign(`/score/${t}`); return; }
+    const k = savedCode();
+    if (k) { login(c, k); return; }
+    setCode(""); setCodeErr(""); setAsk(c);
+  };
+
+  return (
+    <div className="sc-app sc-entry sc-courts-pick">
+      <div className="sc-entry-top"><b>{mode === "score" ? "กรอกคะแนน · เลือกโต๊ะ" : "ป้ายคะแนน · เลือกโต๊ะ"}</b></div>
+      {err && <p className="sc-warn">{err}</p>}
+      {!courts && !err && <p className="muted">กำลังโหลด…</p>}
+      {courts && courts.length === 0 && <p className="muted">ยังไม่มีโต๊ะ</p>}
+      <div className="sc-cards">
+        {courts?.map((c) => {
+          const l = normalizeLive(c.live);
+          const d = hasMatch(l) ? derive(l) : null;
+          return (
+            <button key={c.id} className={`sc-card${d && !d.finished ? " on" : ""}`} disabled={busy} onClick={() => open(c)}>
+              <b>{c.label}</b>
+              {d ? (
+                <>
+                  <small>{l.title} · {l.label}</small>
+                  <span className="sc-card-vs">{l.an} <em>{d.won[0]}–{d.won[1]}</em> {l.bn}</span>
+                  <small>{d.finished ? "จบคู่แล้ว" : `เกม ${d.gameNo} · ${d.cur[0]}–${d.cur[1]}`}</small>
+                </>
+              ) : <small>ว่าง</small>}
+            </button>
+          );
+        })}
+      </div>
+      {mode === "score"
+        ? <p className="muted sc-foot">แตะโต๊ะที่คุณเป็นกรรมการ ใส่รหัสกรรมการ 6 หลักครั้งแรกครั้งเดียว เครื่องนี้จะจำไว้ · <a href="/board">เปิดป้ายคะแนน</a></p>
+        : <p className="muted sc-foot">แตะโต๊ะเพื่อเปิดป้ายคะแนนเต็มจอ · <a href="/score">กรอกคะแนน (กรรมการ)</a></p>}
+      {ask && (
+        <div className="sc-modal" onClick={() => !busy && setAsk(null)}>
+          <form className="sc-code" onClick={(e) => e.stopPropagation()}
+            onSubmit={(e) => { e.preventDefault(); if (/^\d{6}$/.test(code)) login(ask, code); }}>
+            <b>{ask.label}</b>
+            <label>รหัสกรรมการ 6 หลัก</label>
+            <input autoFocus inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} />
+            {codeErr && <p className="sc-warn">{codeErr}</p>}
+            <div className="sc-acts">
+              <button type="button" className="sc-btn" disabled={busy} onClick={() => setAsk(null)}>ยกเลิก</button>
+              <button className="sc-btn primary" disabled={busy || code.length !== 6}>{busy ? "กำลังเข้า…" : "เข้ากรอกคะแนน"}</button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }
@@ -169,7 +261,7 @@ function Entry({ token }: { token: string }) {
       } catch (e) {
         if (!pending.current) pending.current = l; // ส่งไม่ได้ → เก็บไว้ส่งใหม่ (ถ้ายังไม่มีอันใหม่กว่า)
         setSync("error"); setSyncErr((e as Error).message);
-        if (e instanceof ApiError && e.code === "not_found") { pending.current = null; break; }
+        if (e instanceof ApiError && e.code === "not_found") { pending.current = null; forgetToken(token); break; }
         await new Promise((r) => setTimeout(r, 2000));
         continue;
       }
@@ -196,16 +288,25 @@ function Entry({ token }: { token: string }) {
       const pick = local && (local.at ?? 0) > (server.at ?? 0) ? local : server;
       setLive(pick);
       if (pick === local) push(pick);
-    }, (e) => { if (!off) setErr((e as Error).message); });
+    }, (e) => {
+      if (e instanceof ApiError && e.code === "not_found") forgetToken(token);
+      if (!off) setErr((e as Error).message);
+    });
     return () => { off = true; };
   }, [token, push]);
   const draws = useMemo(() => (data?.draws ?? []).map((d) => ({ ...d, state: normalize(d.state) })), [data]);
 
-  if (err && !data) return <div className="sc-app sc-msg"><Trophy size={40} /><p>{err}</p></div>;
+  if (err && !data) return (
+    <div className="sc-app sc-msg">
+      <Trophy size={40} /><p>{err}</p>
+      <a className="sc-btn primary" href="/score">กลับไปเลือกโต๊ะ</a>
+    </div>
+  );
   if (!data) return <div className="sc-app sc-msg"><p>กำลังโหลด…</p></div>;
 
   const head = (
     <div className="sc-entry-top">
+      <a className="sc-back" href="/score"><ChevronLeft size={18} />โต๊ะ</a>
       <b>{data.court.label} · กรอกคะแนน</b>
       <span className={`sc-sync ${sync}`}>{sync === "ok" ? "บันทึกแล้ว" : sync === "sending" ? "กำลังส่ง…" : "ส่งไม่ได้ กำลังลองใหม่"}</span>
     </div>
@@ -271,6 +372,12 @@ function Scoring({ live, push, token, court, reload }: { live: Live; push: (l: L
   const [err, setErr] = useState("");
   const left: Side = live.swap ? "b" : "a";
   const right: Side = live.swap ? "a" : "b";
+  // ผู้เสิร์ฟ: ลูกที่เท่าไรของรอบ (คนละ 2 ลูก; 10–10 คนละลูก) + เพิ่งเปลี่ยนมือหรือไม่
+  const deuce = d.cur[0] >= 10 && d.cur[1] >= 10;
+  const serveNo = deuce ? 0 : ((d.cur[0] + d.cur[1]) % 2) + 1;
+  const prevServer = live.log ? derive({ ...live, log: live.log.slice(0, -1) }).server : null;
+  const serveChanged = !!d.server && !!prevServer && prevServer !== d.server;
+  const flipServe = () => push({ ...live, first: live.first === "a" ? "b" : "a", noServe: false, at: Date.now() });
 
   if (!live.first && !live.noServe && !live.log) {
     return (
@@ -293,6 +400,9 @@ function Scoring({ live, push, token, court, reload }: { live: Live; push: (l: L
     return (
       <button className={`sc-zone ${s} ${d.winner === s ? "win" : ""}`} disabled={d.finished} onClick={() => push(addPoint(live, s))}>
         <span className="sc-zname">{d.server === s && <i className="sc-dot" title="เสิร์ฟ" />}{s === "a" ? live.an : live.bn}</span>
+        {d.server === s
+          ? <span key={live.log?.length ?? 0} className={`sc-serve-pill${serveChanged ? " new" : ""}`}>{serveChanged ? "เปลี่ยนเสิร์ฟ" : "เสิร์ฟ"}{serveNo ? ` · ลูกที่ ${serveNo}/2` : " · ลูกละครั้ง"}</span>
+          : <span className="sc-serve-pill off" aria-hidden />}
         <span className="sc-zpts">{d.finished ? d.won[i] : d.cur[i]}</span>
         <span className="sc-zgames">{d.finished ? "เกมที่ชนะ" : `เกม ${d.won[i]}`}</span>
       </button>
@@ -330,6 +440,7 @@ function Scoring({ live, push, token, court, reload }: { live: Live; push: (l: L
       <div className="sc-tools">
         <button className="sc-btn" disabled={!live.log} onClick={() => push(undo(live))}><RotateCcw size={18} />ย้อนแต้ม</button>
         <button className="sc-btn" onClick={() => push({ ...live, swap: !live.swap, at: Date.now() })}><ArrowLeftRight size={18} />สลับฝั่ง</button>
+        <button className="sc-btn" disabled={d.finished} onClick={flipServe}><Repeat size={18} />สลับผู้เสิร์ฟ</button>
         <button className="sc-btn" onClick={() => setConfirmNew(true)}>เลือกคู่อื่น</button>
       </div>
       {confirmNew && (
@@ -339,7 +450,7 @@ function Scoring({ live, push, token, court, reload }: { live: Live; push: (l: L
           <button className="sc-btn" onClick={() => setConfirmNew(false)}>ยกเลิก</button>
         </div>
       )}
-      <p className="muted small sc-help">แตะฝั่งที่ได้แต้ม · กดผิดกด "ย้อนแต้ม" · ป้ายคะแนนของโต๊ะนี้: {window.location.origin}/board/{court}</p>
+      <p className="muted small sc-help">แตะฝั่งที่ได้แต้ม · กดผิดกด "ย้อนแต้ม" · ผู้เสิร์ฟไม่ตรงกับในสนาม กด "สลับผู้เสิร์ฟ" · ป้ายคะแนนของโต๊ะนี้: {window.location.origin}/board/{court}</p>
     </div>
   );
 }
