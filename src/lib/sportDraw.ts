@@ -367,3 +367,13 @@ export const isSportTeam = (p: P) => hasRole(p, "admin", "ga_head", "facilities_
 
 /** สีประจำสหวิทยาเขต (ใช้ทั้งจอจับสลากและตาราง) */
 export const collegeClass = (id: string) => (isBye(id) ? "bye" : `col-${collegeOf(id) % 6}`);
+
+// ---------- กรอกคะแนนสด ----------
+/** ชื่อที่แสดงบนป้ายคะแนน: ชื่อโรงเรียน (ถ้ามี) ไม่งั้น "สหวิทยาเขต ที่ n" */
+export const displayName = (s: DrawState, id: string) => s.names[id] || teamName(s, id, true);
+/** คู่ที่แข่งได้ตอนนี้ (รู้ทั้งสองทีม ไม่ใช่บาย) เรียงรอบแบ่งกลุ่ม → น็อกเอาต์ · done = มีผลแล้ว */
+export function playableMatches(s: DrawState): { m: Match; done: boolean }[] {
+  if (!drawDone(s)) return [];
+  const all: Match[] = [...Array.from({ length: GROUPS }, (_, g) => groupMatches(s, g)).flat(), ...knockout(s)];
+  return all.filter((m) => m.a && m.b && !isBye(m.a) && !isBye(m.b)).map((m) => ({ m, done: !!resultOf(s, m) }));
+}

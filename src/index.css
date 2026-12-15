@@ -1634,3 +1634,93 @@ a.btn { text-decoration: none; color: inherit; }
 .sd-team-input .check { align-items: center; font-weight: 600; }
 .sd-team-input.off input[type="text"], .sd-team-input.off input:not([type]) { opacity: .5; }
 .sd-print-out { color: #888; text-decoration: line-through; }
+
+/* ============================================================ กรอกคะแนนสด /score/<token> + ป้ายคะแนน /board/<โต๊ะ> (สี .c-sport) */
+.sc-app { min-height: 100dvh; font-family: var(--font-body); color: var(--text); background: var(--bg); }
+.sc-msg { display: grid; place-items: center; align-content: center; gap: .8rem; min-height: 60dvh; padding: 2rem; text-align: center; color: var(--muted); }
+.sc-app .muted { color: var(--muted); }
+.sc-app .small { font-size: .82rem; }
+
+/* ป้ายคะแนน (จอทีวี/แท็บเล็ตข้างโต๊ะ) */
+.sc-board { --sb-bg: #0a1a33; --sb-card: #10284d; --sb-line: rgb(255 255 255 / .1); --sb-hi: #ffd166; background: var(--sb-bg); color: #fff; display: grid; grid-template-rows: auto 1fr auto; }
+.sc-board .sc-msg { color: rgb(255 255 255 / .7); min-height: 0; }
+.sc-board .muted { color: rgb(255 255 255 / .6); }
+.sc-board-top { display: flex; align-items: center; gap: .8rem; padding: clamp(.6rem, 2vh, 1.2rem) clamp(1rem, 3vw, 2.4rem); font-size: clamp(1.1rem, 3.2vh, 2rem); }
+.sc-board-top b { margin-right: auto; letter-spacing: .02em; }
+.sc-net { display: inline-flex; opacity: .45; }
+.sc-net.on { color: #6ee7a8; opacity: .9; }
+.sc-icon { background: transparent; border: 1px solid var(--sb-line); color: inherit; border-radius: 10px; padding: .35rem; display: inline-flex; cursor: pointer; }
+.sc-board-err { margin: 0; padding: .4rem 1rem; text-align: center; color: #ffb4a8; font-size: .9rem; }
+.sc-idle p { font-size: clamp(1.4rem, 5vh, 3rem); margin: 0; }
+.sc-sb { display: grid; align-content: center; gap: clamp(.6rem, 2.5vh, 1.6rem); padding: 0 clamp(1rem, 3vw, 2.4rem) clamp(1rem, 3vh, 2rem); }
+.sc-sb-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .3rem 1rem; font-size: clamp(1rem, 3vh, 1.8rem); font-weight: 600; }
+.sc-rows { display: grid; gap: clamp(.4rem, 1.4vh, .9rem); }
+.sc-row { display: grid; grid-template-columns: .4em minmax(0, 1fr) auto auto 1.6em; align-items: center; gap: clamp(.4rem, 1.6vw, 1.2rem);
+  background: var(--sb-card); border-radius: clamp(12px, 2vh, 22px); padding: clamp(.4rem, 1.6vh, 1rem) clamp(.8rem, 2vw, 1.6rem); font-size: clamp(2.2rem, 13vh, 8.5rem); line-height: 1; }
+.sc-row.win { box-shadow: inset 0 0 0 3px var(--sb-hi); }
+.sc-row.lose { opacity: .55; }
+.sc-serve i { display: block; width: .3em; height: .3em; border-radius: 50%; background: var(--sb-hi); margin: auto; box-shadow: 0 0 .3em var(--sb-hi); }
+.sc-name { font-size: .42em; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sc-games { font-size: .6em; font-weight: 700; background: var(--sport-a, #1d4ed8); border-radius: .2em; min-width: 1.5em; padding: .12em .2em; text-align: center; font-variant-numeric: tabular-nums; }
+.sc-hist { display: flex; gap: .25em; font-size: .3em; font-variant-numeric: tabular-nums; }
+.sc-hist em { font-style: normal; min-width: 1.6em; text-align: center; color: rgb(255 255 255 / .55); }
+.sc-hist em.w { color: #fff; font-weight: 700; }
+.sc-pts { font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; color: var(--sb-hi); }
+.sc-tag { justify-self: center; font-size: clamp(1rem, 3.4vh, 2rem); font-weight: 700; padding: .25em .9em; border-radius: 999px; background: rgb(255 255 255 / .08); }
+.sc-tag small { font-weight: 400; opacity: .7; font-size: .7em; }
+.sc-tag.hot { background: #b91c1c; }
+.sc-tag.done { background: var(--sb-hi); color: #1a1300; }
+@media (max-width: 640px) { .sc-hist { display: none; } .sc-row { grid-template-columns: .4em minmax(0, 1fr) auto 1.4em; font-size: clamp(2rem, 11vh, 5rem); } }
+
+/* หน้ากรอกคะแนน (มือถือของกรรมการ) */
+.sc-entry { display: flex; flex-direction: column; max-width: 980px; margin: 0 auto; }
+.sc-entry-top { display: flex; align-items: center; gap: .6rem; padding: .7rem 1rem; background: var(--sport-a, #1d4ed8); color: #fff; position: sticky; top: 0; z-index: 2; }
+.sc-entry-top b { margin-right: auto; }
+.sc-sync { font-size: .78rem; padding: .15rem .55rem; border-radius: 999px; background: rgb(255 255 255 / .18); }
+.sc-sync.error { background: #b91c1c; }
+.sc-warn { margin: .5rem 1rem 0; padding: .5rem .7rem; border-radius: 10px; background: var(--bad-bg); color: var(--bad); font-size: .88rem; }
+.sc-pick { display: grid; gap: .6rem; padding: 1rem; }
+.sc-pick h2 { margin: .2rem 0; font-size: 1.15rem; }
+.sc-item { display: grid; gap: .15rem; text-align: left; padding: .85rem 1rem; border-radius: 16px; border: 0; background: var(--surface); box-shadow: 0 1px 3px rgb(0 0 0 / .08); font: inherit; color: inherit; cursor: pointer; }
+.sc-item small { color: var(--muted); }
+.sc-item.big { padding: 1.2rem; font-size: 1.15rem; }
+.sc-item.done { opacity: .5; cursor: default; }
+.sc-back, .sc-link { justify-self: start; display: inline-flex; align-items: center; gap: .2rem; background: none; border: 0; padding: .3rem 0; color: var(--sport-a, #1d4ed8); font: inherit; cursor: pointer; }
+.sc-scoring { display: flex; flex-direction: column; gap: .7rem; padding: .8rem; }
+.sc-meta { display: grid; gap: .1rem; font-size: .9rem; }
+.sc-meta span { color: var(--muted); }
+.sc-banner { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .55rem .8rem; border-radius: 12px; background: #fff4d6; color: #6b4a00; font-weight: 700; }
+.sc-banner button { display: inline-flex; align-items: center; gap: .3rem; border: 0; border-radius: 999px; padding: .35rem .8rem; background: #6b4a00; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.sc-zones { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.sc-zone { display: grid; grid-template-rows: auto 1fr auto; justify-items: center; align-items: center; gap: .3rem; min-height: min(56dvh, 460px); padding: .9rem .5rem; border: 0; border-radius: 22px;
+  background: linear-gradient(160deg, var(--sport-a, #1d4ed8), #0b2a6b); color: #fff; font: inherit; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: transform .08s; }
+.sc-zone.b { background: linear-gradient(160deg, #b4233a, #6e0f22); }
+.sc-zone:active:not(:disabled) { transform: scale(.97); }
+.sc-zone:disabled { opacity: .6; cursor: default; }
+.sc-zone.win { opacity: 1; box-shadow: inset 0 0 0 4px #ffd166; }
+.sc-zname { display: flex; align-items: center; gap: .4rem; font-weight: 700; font-size: clamp(.95rem, 3.6vw, 1.4rem); text-align: center; line-height: 1.25; }
+.sc-dot { width: .7em; height: .7em; border-radius: 50%; background: #ffd166; flex: none; box-shadow: 0 0 .4em #ffd166; }
+.sc-zpts { font-size: clamp(5rem, 26vw, 12rem); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.sc-zgames { font-size: 1.05rem; padding: .15rem .8rem; border-radius: 999px; background: rgb(255 255 255 / .18); }
+.sc-tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+.sc-btn { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-height: 48px; padding: .5rem .7rem; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.sc-btn:disabled { opacity: .45; cursor: default; }
+.sc-btn.primary { background: var(--brand); border-color: transparent; color: #fff; }
+.sc-btn.danger { background: #b91c1c; border-color: transparent; color: #fff; }
+.sc-done { display: grid; gap: .5rem; justify-items: center; padding: .9rem; border-radius: 16px; background: var(--warn-bg); text-align: center; }
+.sc-done b { display: inline-flex; align-items: center; gap: .4rem; font-size: 1.1rem; }
+.sc-done .ok { display: inline-flex; align-items: center; gap: .3rem; margin: 0; color: var(--ok); font-weight: 600; }
+.sc-done .sc-btn { min-width: 60%; }
+.sc-confirm { display: grid; gap: .5rem; padding: .8rem; border-radius: 14px; background: var(--surface); box-shadow: 0 2px 10px rgb(0 0 0 / .12); }
+.sc-confirm p { margin: 0; }
+.sc-help { text-align: center; word-break: break-all; }
+
+/* หน้าจัดการโต๊ะใน /sports */
+.sc-courts { display: grid; gap: .6rem; }
+.sc-court { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .4rem .8rem; align-items: center; }
+.sc-court-live { font-size: .88rem; color: var(--muted); }
+.sc-court-live b { color: var(--text); font-variant-numeric: tabular-nums; }
+.sc-court-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .4rem; }
+.sc-qr { display: grid; justify-items: center; gap: .6rem; }
+.sc-qr img { width: min(280px, 70vw); border-radius: 12px; }
+.sc-qr code { word-break: break-all; font-size: .8rem; }
