@@ -36,6 +36,7 @@ Stack: React 19 + TypeScript + Vite, Supabase (Auth Google / Postgres + RLS / St
    - `20261207000000_lodging_network.sql` — ที่พักเครือข่ายรอบโรงเรียน (`lodging_venues`) + ส่งต่อคำขอ (`lodging_refer`) — ข้อมูลสถานที่/เบอร์นำเข้าใน DB แยก ไม่อยู่ใน repo
    - `20261208000000_lodging_split_find.sql` — แบ่งคำขอ (ในโรงเรียน + ส่งต่อส่วนที่เหลือ) และค้นหาคำขอด้วยชื่อโรงเรียน + เบอร์ ต้อง deploy `lodging-public` ใหม่ (action `find`)
    - `20261214000000_sport_courts.sql` — กรอกคะแนนสด (โต๊ะ `sport_courts` + ลิงก์กรอกคะแนนต่อโต๊ะ) ต้อง deploy edge function `sport-score` (verify_jwt = false) สำหรับหน้า `/score/<รหัส>` และป้ายคะแนน `/board/<โต๊ะ>`
+   - `20261215000000_sport_score_code.sql` — รหัสกรรมการ 6 หลัก (หน้า `/score` เลือกโต๊ะแล้วใส่รหัส) ต้อง deploy `sport-score` ใหม่ด้วย แล้วกด "สร้างรหัส" ในส่วนกรอกคะแนนสดของ `/sports`
 3. `pongsarkon@wangluangpitt.ac.th` จะเป็น admin อัตโนมัติเมื่อล็อกอินครั้งแรก
 
 ### 2. ล็อกอิน Google
