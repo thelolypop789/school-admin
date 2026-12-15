@@ -12,6 +12,10 @@ const isStudent = /^\/s(\/|$)/.test(window.location.pathname);
 // eslint-disable-next-line react-refresh/only-export-components -- ไฟล์เริ่มต้น
 const StayApp = lazy(() => import("./stay/StayApp.tsx"));
 const isStay = /^\/stay(\/|$)/.test(window.location.pathname);
+// กรอกคะแนนสด (/score/<รหัสโต๊ะ>) และป้ายคะแนน (/board/<โต๊ะ>) — ไม่ต้องล็อกอิน คุยกับ edge function sport-score
+// eslint-disable-next-line react-refresh/only-export-components -- ไฟล์เริ่มต้น
+const ScoreApp = lazy(() => import("./score/ScoreApp.tsx"));
+const isScore = /^\/(score|board)(\/|$)/.test(window.location.pathname);
 
 // หลัง deploy ใหม่ หน้าที่เปิดค้างอยู่จะหา chunk เก่าไม่เจอ → reload ครั้งเดียว
 window.addEventListener("vite:preloadError", (event) => {
@@ -34,6 +38,7 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     {isStudent ? <Suspense fallback={null}><StudentApp /></Suspense>
-      : isStay ? <Suspense fallback={null}><StayApp /></Suspense> : <App />}
+      : isStay ? <Suspense fallback={null}><StayApp /></Suspense>
+      : isScore ? <Suspense fallback={null}><ScoreApp /></Suspense> : <App />}
   </StrictMode>,
 );

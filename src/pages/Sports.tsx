@@ -6,6 +6,7 @@ import { useMe } from "../lib/me";
 import { fmtDateTime } from "../lib/time";
 import { ModuleHero, Empty, Field, Modal } from "../components/ui";
 import type { DrawRow } from "../lib/useSportDraw";
+import { SportCourts } from "./SportCourts";
 import { drawDone, entered, groupsOf, isSportTeam, newState, normalize, podium, teamName } from "../lib/sportDraw";
 
 const SportDraw = lazy(() => import("./SportDraw"));
@@ -39,7 +40,7 @@ function SportList() {
   return (
     <div className="c-sport">
       <ModuleHero mod="c-sport" icon={Trophy} title="จับสลากกีฬา"
-        desc="จับสลากแบ่งกลุ่มแบบเห็นทุกขั้นบนจอ บันทึกผล และไขว้สายรอบน็อกเอาต์">
+        desc="จับสลากแบ่งกลุ่ม บันทึกผล สายน็อกเอาต์ และกรอกคะแนนสดขึ้นป้ายคะแนนทีละโต๊ะ">
         {team && <button className="btn" onClick={() => setAdding(true)}><Plus size={16} />สร้างรายการแข่งขัน</button>}
       </ModuleHero>
       {err && <p className="error">{err}</p>}
@@ -65,6 +66,7 @@ function SportList() {
           );
         })}
       </div>
+      <SportCourts team={team} />
       {adding && <NewDraw onClose={() => setAdding(false)} />}
     </div>
   );
