@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { Copy, ExternalLink, KeyRound, Monitor, Plus, QrCode, RotateCcw } from "lucide-react";
+import { Copy, ExternalLink, KeyRound, Monitor, PencilLine, Plus, QrCode, RotateCcw } from "lucide-react";
+import { saveCode } from "../score/api";
 import { errText, supabase } from "../lib/supabase";
 import { Modal } from "../components/ui";
 import { derive, hasMatch, normalizeLive, type Live } from "../lib/score";
@@ -90,6 +91,7 @@ export function SportCourts({ team }: { team: boolean }) {
                 </div>
               </div>
               <div className="sc-court-actions">
+                {team && code && <button className="btn sm primary" onClick={() => { saveCode(code); window.location.assign(`/score?court=${c.id}`); }}><PencilLine size={16} />กรอกคะแนน</button>}
                 <a className="btn sm" href={boardUrl(c.id)} target="_blank" rel="noreferrer"><Monitor size={16} />ป้ายคะแนน</a>
                 {team && d && <button className="btn sm" onClick={() => setClear(c)}><RotateCcw size={16} />ล้างคะแนนสด</button>}
               </div>

@@ -66,6 +66,17 @@ function Courts({ mode }: { mode: "score" | "board" }) {
     setCode(""); setCodeErr(""); setAsk(c);
   };
 
+  // เจ้าหน้าที่กด "กรอกคะแนน" ของโต๊ะใน /sports → /score?court=<n> เปิดโต๊ะนั้นให้เลย (รหัสถูกจำไว้ก่อนมาแล้ว)
+  const autoOpened = useRef(false);
+  useEffect(() => {
+    if (autoOpened.current || !courts || mode !== "score") return;
+    autoOpened.current = true;
+    const want = Number(new URLSearchParams(window.location.search).get("court"));
+    const c = courts.find((x) => x.id === want);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- เปิดโต๊ะครั้งเดียวตามลิงก์จากหน้าเจ้าหน้าที่
+    if (c) open(c);
+  });
+
   return (
     <div className="sc-app sc-entry sc-courts-pick">
       <div className="sc-entry-top"><b>{mode === "score" ? "กรอกคะแนน · เลือกโต๊ะ" : "ป้ายคะแนน · เลือกโต๊ะ"}</b></div>
