@@ -187,35 +187,40 @@ function Board({ court }: { court: number }) {
   );
 }
 
-/** ป้ายคะแนน: แถวละทีม — ชื่อ | เกมที่ชนะ | แต้มเกมที่จบแล้ว | แต้มเกมปัจจุบัน (ตัวใหญ่) */
+/** ป้ายคะแนน (แท็บเล็ต/ทีวี): ฝั่งละแผ่น — ชื่อ · ผู้เสิร์ฟ · แต้มตัวใหญ่ · เกมที่ชนะ + แต้มเกมก่อนหน้า
+ *  แนวนอน = ซ้าย/ขวา (ตามปุ่ม "สลับฝั่ง" ของกรรมการ), แนวตั้ง = บน/ล่าง; ตัวเลขปรับตามขนาดแผ่น (container query) */
 export function Scoreboard({ live }: { live: Live }) {
   const d = derive(live);
-  const row = (s: Side) => {
+  const deuce = d.cur[0] >= 10 && d.cur[1] >= 10;
+  const serveNo = deuce ? 0 : ((d.cur[0] + d.cur[1]) % 2) + 1;
+  const panel = (s: Side) => {
     const i = s === "a" ? 0 : 1;
     const win = d.winner === s;
     return (
-      <div className={`sc-row ${win ? "win" : ""} ${d.finished && !win ? "lose" : ""}`}>
-        <span className="sc-serve">{d.server === s && <i title="เสิร์ฟ" />}</span>
-        <span className="sc-name">{(s === "a" ? live.an : live.bn) || "–"}</span>
-        <span className="sc-games">{d.won[i]}</span>
-        <span className="sc-hist">{d.games.map((g, k) => <em key={k} className={g[i] > g[1 - i] ? "w" : ""}>{g[i]}</em>)}</span>
-        <span className="sc-pts">{d.finished ? (win ? <Trophy size="0.7em" /> : "") : d.cur[i]}</span>
+      <div className={`sc-panel ${s}${win ? " win" : ""}${d.finished && !win ? " lose" : ""}`}>
+        <div className="sc-pname">{(s === "a" ? live.an : live.bn) || "–"}</div>
+        <div className="sc-pserve">
+          {d.server === s && <span><i />เสิร์ฟ{serveNo ? ` ${serveNo}/2` : ""}</span>}
+          {win && <span className="won"><Trophy size="1em" />ชนะ</span>}
+        </div>
+        <div className="sc-ppts">{d.finished ? d.won[i] : d.cur[i]}</div>
+        <div className="sc-pgames">
+          <span className="sc-pwon">เกม <b>{d.won[i]}</b></span>
+          {d.games.map((g, k) => <em key={k} className={g[i] > g[1 - i] ? "w" : ""}>{g[i]}</em>)}
+        </div>
       </div>
     );
   };
-  const tag = d.finished ? `จบการแข่งขัน ${d.won[0]}–${d.won[1]}`
+  const tag = d.finished ? `จบการแข่งขัน ${Math.max(...d.won)}–${Math.min(...d.won)}`
     : d.matchPoint ? "แมตช์พอยต์" : d.gamePoint ? "เกมพอยต์" : d.changeEnds ? "เปลี่ยนแดน" : `เกมที่ ${d.gameNo}`;
+  const [l, r]: Side[] = live.swap ? ["b", "a"] : ["a", "b"];
   return (
     <div className="sc-sb">
       <div className="sc-sb-head">
-        <span>{live.title}</span>
-        <span className="muted">{live.label}</span>
+        <span>{live.title} <span className="muted">· {live.label}</span></span>
+        <span className={`sc-tag ${d.finished ? "done" : d.matchPoint || d.gamePoint ? "hot" : ""}`}>{tag}<small> · ชนะ {need(live.bestOf ?? 5)} ใน {live.bestOf ?? 5}</small></span>
       </div>
-      <div className="sc-rows">
-        {row("a")}
-        {row("b")}
-      </div>
-      <div className={`sc-tag ${d.finished ? "done" : d.matchPoint || d.gamePoint ? "hot" : ""}`}>{tag}<small> · ชนะ {need(live.bestOf ?? 5)} ใน {live.bestOf ?? 5} เกม</small></div>
+      <div className="sc-panels">{panel(l)}{panel(r)}</div>
     </div>
   );
 }
