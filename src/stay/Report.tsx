@@ -42,7 +42,8 @@ export function ReportView() {
   const qs = new URLSearchParams(window.location.search);
   const from = qs.get("from") ?? "";
   // ใบแปะหน้าห้อง: QR ใส่ ?from=<รหัสคำขอ>&room=<อาคาร ห้อง> → เติมจุดเกิดเหตุให้
-  const room = (qs.get("room") ?? "").slice(0, 60);
+  const roomQ = (qs.get("room") ?? "").slice(0, 60);
+  const room = /^\d{3,4}$/.test(roomQ) ? `ห้อง ${roomQ}` : roomQ; // QR สั้น: ส่งแค่เลขห้อง
   const remembered = (() => { try { return JSON.parse(localStorage.getItem(ME) ?? "{}"); } catch { return {}; } })() as { name?: string; phone?: string };
   const [cat, setCat] = useState<IncidentCategory | null>(null);
   const [f, setF] = useState({ location: room, detail: "", name: remembered.name ?? "", phone: remembered.phone ?? "", website: "" });
