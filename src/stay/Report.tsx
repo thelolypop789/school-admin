@@ -39,10 +39,13 @@ function Emergency() {
 
 /** /stay/report — แจ้งเหตุระหว่างงาน (คนที่มาพัก/มาแข่ง ไม่ต้องมีบัญชี) */
 export function ReportView() {
-  const from = new URLSearchParams(window.location.search).get("from") ?? "";
+  const qs = new URLSearchParams(window.location.search);
+  const from = qs.get("from") ?? "";
+  // ใบแปะหน้าห้อง: QR ใส่ ?from=<รหัสคำขอ>&room=<อาคาร ห้อง> → เติมจุดเกิดเหตุให้
+  const room = (qs.get("room") ?? "").slice(0, 60);
   const remembered = (() => { try { return JSON.parse(localStorage.getItem(ME) ?? "{}"); } catch { return {}; } })() as { name?: string; phone?: string };
   const [cat, setCat] = useState<IncidentCategory | null>(null);
-  const [f, setF] = useState({ location: "", detail: "", name: remembered.name ?? "", phone: remembered.phone ?? "", website: "" });
+  const [f, setF] = useState({ location: room, detail: "", name: remembered.name ?? "", phone: remembered.phone ?? "", website: "" });
   const [pin, setPin] = useState<Pt | null>(null);
   const [showMap, setShowMap] = useState(false);
   const [photo, setPhoto] = useState<{ b64: string; url: string } | null>(null);
@@ -56,7 +59,8 @@ export function ReportView() {
   useEffect(() => {
     if (!/^[0-9A-Fa-f]{12}$/.test(from) || remembered.name) return;
     call<{ contact_name: string }>({ action: "status", ref: from })
-      .then((s) => setF((x) => (x.name ? x : { ...x, name: s.contact_name })))
+      // คำขอที่ฝ่ายบันทึกแทนอาจยังเป็น "รอข้อมูลผู้ประสานงาน" — ไม่เอามาเป็นชื่อผู้แจ้ง
+      .then((s) => setF((x) => (x.name || /^รอข้อมูล/.test(s.contact_name) ? x : { ...x, name: s.contact_name })))
       .catch(() => { /* ไม่พบก็ไม่เป็นไร */ });
   }, [from, remembered.name]);
 
