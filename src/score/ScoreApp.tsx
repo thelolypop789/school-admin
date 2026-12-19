@@ -3,7 +3,8 @@ import { ArrowLeftRight, Check, Repeat, ChevronLeft, RotateCcw, Trophy } from "l
 import { SCHOOL_NAME } from "../lib/brand";
 import Board from "./Board";
 import { displayName, normalize, playableMatches, type DrawState } from "../lib/sportDraw";
-import { addPoint, derive, finalScore, hasMatch, normalizeLive, undo, type Live, type Side } from "../lib/score";
+import "./referee.css";
+import { awaitingEnds, confirmEnds, need, addPoint, derive, finalScore, hasMatch, normalizeLive, undo, type Live, type Side } from "../lib/score";
 import { ApiError, call, forgetToken, saveCode, saveToken, savedCode, savedToken } from "./api";
 
 /** กรอกคะแนนสด /score/<token> และป้ายคะแนนจอเดี่ยว /board/<โต๊ะ> — ไม่ต้องล็อกอิน คุยกับ edge function sport-score */
@@ -82,10 +83,10 @@ function Courts({ mode }: { mode: "score" | "board" }) {
               {d ? (
                 <>
                   <small>{l.title} · {l.label}</small>
-                  <span className="sc-card-vs">{l.an} <em>{d.won[0]}–{d.won[1]}</em> {l.bn}</span>
-                  <small>{d.finished ? "จบคู่แล้ว" : `เกม ${d.gameNo} · ${d.cur[0]}–${d.cur[1]}`}</small>
+                  <span className="sc-card-vs">{l.an} <em>{d.won[0]}–{d.won[1]} เกม</em> {l.bn}</span>
+                  <small>{d.finished ? (l.saved ? "บันทึกผลแล้ว" : "รอยืนยันผล") : `เกม ${d.gameNo} · ${d.cur[0]}–${d.cur[1]}`}</small>
                 </>
-              ) : <small>ว่าง</small>}
+              ) : <small>ว่าง · พร้อมเลือกคู่</small>}
             </button>
           );
         })}
@@ -96,10 +97,10 @@ function Courts({ mode }: { mode: "score" | "board" }) {
       {ask && (
         <div className="sc-modal" onClick={() => !busy && setAsk(null)}>
           <form className="sc-code" onClick={(e) => e.stopPropagation()}
-            onSubmit={(e) => { e.preventDefault(); if (/^\d{6}$/.test(code)) login(ask, code); }}>
+            onSubmit={(e) => { e.preventDefault(); if (!busy && /^\d{6}$/.test(code)) login(ask, code); }}>
             <b>{ask.label}</b>
-            <label>รหัสกรรมการ 6 หลัก</label>
-            <input autoFocus inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code}
+            <label htmlFor="ref-code">รหัสกรรมการ 6 หลัก</label>
+            <input id="ref-code" autoFocus inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} />
             {codeErr && <p className="sc-warn">{codeErr}</p>}
             <div className="sc-acts">
@@ -124,6 +125,7 @@ const readLocal = (token: string): Live | null => {
 function Entry({ token }: { token: string }) {
   const [data, setData] = useState<CourtData | null>(null);
   const [err, setErr] = useState("");
+  const [draft, setDraft] = useState<Live | null>(null);
   const [live, setLive] = useState<Live>({});
   const [sync, setSync] = useState<Sync>("ok");
   const [syncErr, setSyncErr] = useState("");
@@ -199,19 +201,20 @@ function Entry({ token }: { token: string }) {
 
   const head = (
     <div className="sc-entry-top">
-      <a className="sc-back" href="/score"><ChevronLeft size={18} />โต๊ะ</a>
-      <b>{data.court.label} · กรอกคะแนน</b>
-      <span className={`sc-sync ${sync}`}>{sync === "ok" ? "บันทึกแล้ว" : sync === "sending" ? "กำลังส่ง…" : "ส่งไม่ได้ กำลังลองใหม่"}</span>
+      <a className="sc-back" href="/score"><ChevronLeft size={18} />กลับ</a>
+      <b>{data.court.label}</b>
+      <a className="sc-back" target="_blank" rel="noreferrer" href={`/board/${data.court.id}`}>เปิดจอ</a>
+      <span className={`sc-sync ${sync}`}>{sync === "ok" ? (hasMatch(live) ? "ส่งคะแนนแล้ว" : "พร้อม") : sync === "sending" ? "กำลังส่ง…" : "รอส่งอีกครั้ง"}</span>
     </div>
   );
 
   return (
-    <div className="sc-app sc-entry">
+    <div className="sc-app sc-entry ref-entry">
       {head}
       {sync === "error" && syncErr && <p className="sc-warn">{syncErr}</p>}
       {hasMatch(live)
-        ? <Scoring live={live} push={push} token={token} court={data.court.id} reload={load} />
-        : <Pick draws={draws} onPick={(d, id, label, a, b) => push({
+        ? <Scoring live={live} push={push} token={token} synced={sync === "ok"} reload={load} />
+        : <Pick draws={draws} draft={draft} cancel={() => setDraft(null)} start={(l) => { setDraft(null); push(l); }} onPick={(d, id, label, a, b) => setDraft({
             draw: d.id, match: id, title: d.title, label, a, b, an: displayName(d.state, a), bn: displayName(d.state, b),
             bestOf: d.state.bestOf, log: "", at: Date.now(),
           })} />}
@@ -221,19 +224,21 @@ function Entry({ token }: { token: string }) {
 
 type DrawItem = { id: number; title: string; state: DrawState };
 
-function Pick({ draws, onPick }: { draws: DrawItem[]; onPick: (d: DrawItem, match: string, label: string, a: string, b: string) => void }) {
+function Pick({ draws, onPick, draft, cancel, start }: { draft: Live | null; cancel: () => void; start: (l: Live) => void; draws: DrawItem[]; onPick: (d: DrawItem, match: string, label: string, a: string, b: string) => void }) {
   const [sel, setSel] = useState<number | null>(null);
+  const [query, setQuery] = useState("");
+  if (draft) return <Setup live={draft} start={start} cancel={cancel} />;
   const d = draws.find((x) => x.id === sel);
   if (!d) {
     return (
       <div className="sc-pick">
-        <h2>เลือกประเภทการแข่งขัน</h2>
+        <h2>1 · เลือกรายการ</h2>
         {draws.length === 0 && <p className="muted">ยังไม่มีรายการแข่งขัน</p>}
         {draws.map((x) => {
           const ms = playableMatches(x.state);
           const left = ms.filter((m) => !m.done).length;
           return (
-            <button key={x.id} className="sc-item" onClick={() => setSel(x.id)}>
+            <button key={x.id} className="sc-item" disabled={!left} onClick={() => { setSel(x.id); setQuery(""); }}>
               <b>{x.title}</b><small>{ms.length ? `รอแข่ง ${left} คู่` : "ยังไม่มีคู่ที่แข่งได้"}</small>
             </button>
           );
@@ -242,12 +247,17 @@ function Pick({ draws, onPick }: { draws: DrawItem[]; onPick: (d: DrawItem, matc
     );
   }
   const ms = playableMatches(d.state);
+  const matches = ms.filter(({ m }) => [m.label, displayName(d.state, m.a!), displayName(d.state, m.b!)]
+    .some(name => name.toLowerCase().includes(query.trim().toLowerCase())))
+    .sort((a,b) => Number(a.done) - Number(b.done));
   return (
     <div className="sc-pick">
       <button className="sc-back" onClick={() => setSel(null)}><ChevronLeft size={18} />{d.title}</button>
-      <h2>เลือกคู่ที่จะแข่งบนโต๊ะนี้</h2>
+      <h2>2 · เลือกคู่แข่งขัน</h2>
       {ms.length === 0 && <p className="muted">ยังไม่มีคู่ที่รู้ทั้งสองฝ่าย (รอผลรอบก่อน)</p>}
-      {ms.map(({ m, done }) => (
+      {!!ms.length && <input type="search" className="ref-search" placeholder="ค้นหาชื่อทีม หรือรอบแข่งขัน" aria-label="ค้นหาคู่แข่งขัน" value={query} onChange={e => setQuery(e.target.value)} />}
+      {!!ms.length && !matches.length && <p>ไม่พบคู่ที่ค้นหา</p>}
+      {matches.map(({ m, done }) => (
         <button key={m.id} className={`sc-item ${done ? "done" : ""}`} disabled={done} onClick={() => onPick(d, m.id, m.label, m.a!, m.b!)}>
           <small>{m.label}{done ? " · มีผลแล้ว" : ""}</small>
           <b>{displayName(d.state, m.a!)} <span className="muted">พบ</span> {displayName(d.state, m.b!)}</b>
@@ -258,92 +268,134 @@ function Pick({ draws, onPick }: { draws: DrawItem[]; onPick: (d: DrawItem, matc
   );
 }
 
-function Scoring({ live, push, token, court, reload }: { live: Live; push: (l: Live) => void; token: string; court: number; reload: () => Promise<unknown> }) {
+const order = (swap?: boolean): Side[] => swap ? ["b", "a"] : ["a", "b"];
+const team = (l: Live, s: Side) => s === "a" ? l.an || l.a : l.bn || l.b;
+
+function Setup({ live, start, cancel }: { live: Live; start: (l: Live) => void; cancel: () => void }) {
+  const [swap, setSwap] = useState(!!live.swap);
+  const [first, setFirst] = useState<Side | "skip">();
+  return (
+    <div className="sc-pick">
+      <button className="sc-back" onClick={cancel}><ChevronLeft size={18} />เลือกคู่อื่น</button>
+      <h2>3 · จัดฝั่งแล้วแตะทีมที่เสิร์ฟก่อน</h2>
+      <div>{live.title} · {live.label} · ชนะ {need(live.bestOf ?? 5)} ใน {live.bestOf ?? 5} เกม</div>
+      <div className="ref-pair">
+        {order(swap).map((s, i) => (
+          <button key={s} className={`ref-side ${s}`} aria-pressed={first === s} onClick={() => setFirst(s)}>
+            <span>{i ? "ขวา" : "ซ้าย"}</span><strong>{team(live, s)}</strong>
+            <span>{first === s ? "● เสิร์ฟก่อน" : "เลือกเสิร์ฟ"}</span>
+          </button>
+        ))}
+      </div>
+      <button className="sc-btn" onClick={() => setSwap(!swap)}><ArrowLeftRight size={18}/>สลับฝั่ง</button>
+      <label className="ref-skip"><input type="checkbox" checked={first === "skip"} onChange={e => setFirst(e.target.checked ? "skip" : undefined)} /> ไม่แสดงผู้เสิร์ฟ</label>
+      <button className="sc-btn primary" disabled={!first} onClick={() => start({
+        ...live, swap, first: first === "skip" ? undefined : first, noServe: first === "skip", at: Date.now(),
+      })}>เริ่มการแข่งขัน</button>
+    </div>
+  );
+}
+
+function Scoring({ live, push, token, synced, reload }: {
+  live: Live; push: (l: Live) => void; token: string; synced: boolean; reload: () => Promise<unknown>;
+}) {
   const d = derive(live);
   const [confirmNew, setConfirmNew] = useState(false);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
-  const left: Side = live.swap ? "b" : "a";
-  const right: Side = live.swap ? "a" : "b";
-  // ผู้เสิร์ฟ: ลูกที่เท่าไรของรอบ (คนละ 2 ลูก; 10–10 คนละลูก) + เพิ่งเปลี่ยนมือหรือไม่
-  const deuce = d.cur[0] >= 10 && d.cur[1] >= 10;
-  const serveNo = deuce ? 0 : ((d.cur[0] + d.cur[1]) % 2) + 1;
-  const prevServer = live.log ? derive({ ...live, log: live.log.slice(0, -1) }).server : null;
-  const serveChanged = !!d.server && !!prevServer && prevServer !== d.server;
-  const flipServe = () => push({ ...live, first: live.first === "a" ? "b" : "a", noServe: false, at: Date.now() });
-
-  if (!live.first && !live.noServe && !live.log) {
-    return (
-      <div className="sc-pick">
-        <h2>ใครเสิร์ฟก่อน?</h2>
-        <p className="muted">{live.title} · {live.label}</p>
-        {(["a", "b"] as const).map((s) => (
-          <button key={s} className="sc-item big" onClick={() => push({ ...live, first: s, at: Date.now() })}>
-            <b>{s === "a" ? live.an : live.bn}</b><small>เสิร์ฟก่อน</small>
-          </button>
-        ))}
-        <button className="sc-link" onClick={() => push({ ...live, noServe: true, at: Date.now() })}>ข้าม (ไม่แสดงผู้เสิร์ฟ)</button>
-        <button className="sc-link" onClick={() => push({})}>เลือกคู่อื่น</button>
-      </div>
-    );
-  }
-
-  const zone = (s: Side) => {
-    const i = s === "a" ? 0 : 1;
-    return (
-      <button className={`sc-zone ${s} ${d.winner === s ? "win" : ""}`} disabled={d.finished} onClick={() => push(addPoint(live, s))}>
-        <span className="sc-zname">{d.server === s && <i className="sc-dot" title="เสิร์ฟ" />}{s === "a" ? live.an : live.bn}</span>
-        {d.server === s
-          ? <span key={live.log?.length ?? 0} className={`sc-serve-pill${serveChanged ? " new" : ""}`}>{serveChanged ? "เปลี่ยนเสิร์ฟ" : "เสิร์ฟ"}{serveNo ? ` · ลูกที่ ${serveNo}/2` : " · ลูกละครั้ง"}</span>
-          : <span className="sc-serve-pill off" aria-hidden />}
-        <span className="sc-zpts">{d.finished ? d.won[i] : d.cur[i]}</span>
-        <span className="sc-zgames">{d.finished ? "เกมที่ชนะ" : `เกม ${d.won[i]}`}</span>
-      </button>
-    );
-  };
-
+  const sides = order(live.swap);
+  const deuce = Math.min(...d.cur) >= 10;
+  const change = awaitingEnds(live);
+  const reset = () => push({ at: Date.now() });
+  const back = () => { setErr(""); push(undo(live)); };
+  const results = d.games.map(g => live.swap ? `${g[1]}–${g[0]}` : g.join("–"));
   const finish = async () => {
     const f = finalScore(live);
-    if (!f || !live.draw || !live.match || !live.a || !live.b) return;
-    setSaving(true); setErr("");
+    if (!synced || saving || live.saved || !f || !live.draw || !live.match || !live.a || !live.b) return;
+    setSaving(true);
+    setErr("");
     try {
       await call({ action: "finish", token, draw: live.draw, match: live.match, a: live.a, b: live.b, sa: f.sa, sb: f.sb });
       push({ ...live, saved: true, at: Date.now() });
-      reload();
+      await reload();
     } catch (e) { setErr((e as Error).message); }
     setSaving(false);
   };
 
+  if (!live.first && !live.noServe && !live.log) return <Setup live={live} start={push} cancel={reset} />;
+
+  if (d.winner) return (
+    <div className="sc-pick ref-result">
+      <small>{live.title} · {live.label}</small>
+      <h2><Trophy size={22}/> {team(live, d.winner)} ชนะ {Math.max(...d.won)}–{Math.min(...d.won)} เกม</h2>
+      <table>
+        <thead><tr><th>เกม</th>{sides.map(s => <th key={s}>{team(live,s)}</th>)}</tr></thead>
+        <tbody>{d.games.map((g, i) => (
+          <tr key={i}><td>{i+1}</td>{sides.map(s => {
+            const x = s === "a" ? 0 : 1;
+            return <td key={s}>{g[x] > g[1-x] ? <strong>{g[x]}</strong> : g[x]}</td>;
+          })}</tr>
+        ))}</tbody>
+      </table>
+      {live.saved ? <>
+        <b><Check size={18}/> บันทึกผลเข้าตารางแล้ว</b>
+        <button className="sc-btn primary" disabled={saving || !synced} onClick={reset}>เลือกคู่ถัดไป</button>
+      </> : <>
+        <small>ตรวจคะแนนก่อนยืนยัน หลังบันทึกแล้วต้องให้เจ้าหน้าที่แก้ไขผล</small>
+        <button className="sc-btn primary" disabled={!synced || saving} onClick={finish}>
+          {saving ? "กำลังบันทึก…" : synced ? "ยืนยันผลเข้าตาราง" : "รอส่งคะแนนให้ครบก่อนยืนยัน"}
+        </button>
+        <button className="sc-btn" disabled={saving} onClick={back}><RotateCcw size={18}/>ย้อนแต้มสุดท้าย</button>
+        {err && <p role="alert" className="sc-warn">{err}</p>}
+      </>}
+    </div>
+  );
+
+  const phase = d.matchPoint ? "แมตช์พอยต์" : d.gamePoint ? "เกมพอยต์" : deuce ? "ดิวซ์" : `ชนะ ${need(live.bestOf ?? 5)} เกมก่อน`;
   return (
-    <div className="sc-scoring">
-      <div className="sc-meta"><b>{live.title}</b><span>{live.label} · {d.finished ? "จบการแข่งขัน" : `เกมที่ ${d.gameNo}`}{d.games.length ? ` · ${d.games.map((g) => g.join("–")).join(", ")}` : ""}</span></div>
-      {d.changeEnds && <div className="sc-banner">เปลี่ยนแดน <button onClick={() => push({ ...live, swap: !live.swap, at: Date.now() })}><ArrowLeftRight size={16} />สลับฝั่งบนจอ</button></div>}
-      <div className="sc-zones">{zone(left)}{zone(right)}</div>
-
-      {d.finished ? (
-        <div className="sc-done">
-          <b><Trophy size={20} /> {d.winner === "a" ? live.an : live.bn} ชนะ {Math.max(...d.won)}–{Math.min(...d.won)} เกม</b>
-          {live.saved
-            ? <><p className="ok"><Check size={18} /> บันทึกผลเข้าตารางแล้ว</p><button className="sc-btn primary" onClick={() => push({})}>คู่ถัดไป</button></>
-            : <button className="sc-btn primary" disabled={saving} onClick={finish}>{saving ? "กำลังบันทึก…" : "ยืนยันผล บันทึกเข้าตาราง"}</button>}
-          {err && <p className="sc-warn">{err}</p>}
-        </div>
-      ) : null}
-
-      <div className="sc-tools">
-        <button className="sc-btn" disabled={!live.log} onClick={() => push(undo(live))}><RotateCcw size={18} />ย้อนแต้ม</button>
-        <button className="sc-btn" onClick={() => push({ ...live, swap: !live.swap, at: Date.now() })}><ArrowLeftRight size={18} />สลับฝั่ง</button>
-        <button className="sc-btn" disabled={d.finished} onClick={flipServe}><Repeat size={18} />สลับผู้เสิร์ฟ</button>
-        <button className="sc-btn" onClick={() => setConfirmNew(true)}>เลือกคู่อื่น</button>
+    <div className="ref-play">
+      <div className="ref-meta"><span>{live.title} · {live.label}</span><b>เกม {d.gameNo} · {phase}</b></div>
+      <div className="ref-pair">
+        {sides.map(s => {
+          const i = s === "a" ? 0 : 1;
+          return (
+            <button key={s} className={`ref-side ${s}`} disabled={change || confirmNew}
+              aria-label={`เพิ่มแต้ม ${team(live,s)}`} onClick={() => push(addPoint(live,s))}>
+              <strong>{team(live,s)}</strong>
+              <span className="ref-serve">{!live.noServe && d.server === s && (deuce ? "● เสิร์ฟ" : `● เสิร์ฟ ${(d.cur[0]+d.cur[1])%2+1}/2`)}</span>
+              <b>{d.cur[i]}</b>
+              <span>ชนะ {d.won[i]} เกม</span>
+              <span className="ref-plus">+1</span>
+            </button>
+          );
+        })}
       </div>
-      {confirmNew && (
-        <div className="sc-confirm">
-          <p>{live.saved || !live.log ? "เลือกคู่ใหม่บนโต๊ะนี้?" : "คะแนนคู่นี้ยังไม่ได้บันทึกเข้าตาราง จะถูกล้าง เลือกคู่ใหม่?"}</p>
-          <button className="sc-btn danger" onClick={() => { setConfirmNew(false); push({}); }}>เลือกคู่ใหม่</button>
-          <button className="sc-btn" onClick={() => setConfirmNew(false)}>ยกเลิก</button>
+      <div className="ref-tools" inert={change || confirmNew}>
+        <button className="sc-btn" disabled={!live.log} onClick={back}><RotateCcw size={17}/>ย้อนแต้ม</button>
+        <button className="sc-btn" onClick={() => push({ ...live, swap: !live.swap, at: Date.now() })}><ArrowLeftRight size={17}/>สลับฝั่ง</button>
+        <button className="sc-btn" onClick={() => push({ ...live, first: live.first === "a" ? "b" : "a", noServe: false, at: Date.now() })}>
+          <Repeat size={17}/>{live.noServe ? "เปิดผู้เสิร์ฟ" : "สลับผู้เสิร์ฟ"}
+        </button>
+        <button className="sc-btn" onClick={() => setConfirmNew(true)}>เปลี่ยนคู่</button>
+      </div>
+      {(change || confirmNew) && (
+        <div className="sc-modal">
+          <div className="sc-code" role="dialog" aria-modal="true" aria-label={change ? "เปลี่ยนแดน" : "เปลี่ยนคู่"}>
+            {change ? <>
+              <b>{Math.max(...d.cur) === 5 ? "เกมตัดสิน · ถึง 5 แต้ม" : `จบเกม ${d.games.length} · ${results.at(-1)}`}</b>
+              <span>ให้นักกีฬาเปลี่ยนแดน แล้วตรวจฝั่งใหม่</span>
+              <strong>ซ้าย · {team(live,sides[1])}<br/>ขวา · {team(live,sides[0])}</strong>
+              <button className="sc-btn primary" onClick={() => push(confirmEnds(live))}>เปลี่ยนแดนแล้ว · สลับฝั่งบนจอ</button>
+              <button className="sc-btn" onClick={back}>ย้อนแต้มล่าสุด</button>
+            </> : <>
+              <b>เปลี่ยนคู่แข่งขัน?</b>
+              <span>คะแนนคู่นี้จะถูกล้างและไม่บันทึกเข้าตาราง</span>
+              <button className="sc-btn primary" onClick={() => setConfirmNew(false)}>กลับไปแข่งต่อ</button>
+              <button className="sc-btn danger" onClick={reset}>ล้างคะแนนและเลือกคู่ใหม่</button>
+            </>}
+          </div>
         </div>
       )}
-      <p className="muted small sc-help">แตะฝั่งที่ได้แต้ม · กดผิดกด "ย้อนแต้ม" · ผู้เสิร์ฟไม่ตรงกับในสนาม กด "สลับผู้เสิร์ฟ" · ป้ายคะแนนของโต๊ะนี้: {window.location.origin}/board/{court}</p>
     </div>
   );
 }

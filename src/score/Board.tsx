@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Maximize2, Minimize2, Trophy } from "lucide-react";
 import { SCHOOL_NAME } from "../lib/brand";
 import { supabase } from "../lib/supabase";
-import { derive, hasMatch, need, normalizeLive, type Live, type Side } from "../lib/score";
+import { awaitingEnds, derive, hasMatch, need, normalizeLive, type Live, type Side } from "../lib/score";
 import { ApiError, call } from "./api";
 import "./board.css";
 
@@ -88,7 +88,7 @@ function Scoreboard({ live }: { live: Live }) {
   const d = derive(live);
   const deuce = d.cur[0] >= 10 && d.cur[1] >= 10;
   const status = d.finished ? (live.saved ? "บันทึกผลแล้ว" : "รอยืนยันผล")
-    : d.changeEnds ? "เปลี่ยนแดน" : d.matchPoint ? "แมตช์พอยต์"
+    : awaitingEnds(live) ? "เปลี่ยนแดน" : d.matchPoint ? "แมตช์พอยต์"
     : d.gamePoint ? "เกมพอยต์" : deuce ? "ดิวซ์" : "";
   const sides: Side[] = live.swap ? ["b", "a"] : ["a", "b"];
   return (
