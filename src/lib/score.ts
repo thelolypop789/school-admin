@@ -28,6 +28,8 @@ export type Live = {
   noServe?: boolean;
   /** ฝั่ง A อยู่ขวามือกรรมการ (สลับแดน) */
   swap?: boolean;
+  /** ตำแหน่งใน log ที่กรรมการยืนยันเปลี่ยนแดนแล้ว */
+  ends?: number[];
   /** บันทึกผลเข้าตารางแล้ว */
   saved?: boolean;
   /** เวลาที่แก้ล่าสุด (ms) */
@@ -36,7 +38,7 @@ export type Live = {
 
 export const POINTS = 11;
 export const need = (bestOf: number) => Math.floor(bestOf / 2) + 1;
-const clampBest = (n: unknown) => ([1, 3, 5, 7].includes(Number(n)) ? Number(n) : 5);
+const clampBest = (n: unknown) => ([1, 3, 5, 7, 9].includes(Number(n)) ? Number(n) : 5);
 
 export type Derived = {
   /** เกมที่จบแล้ว [แต้ม A, แต้ม B] */
@@ -110,9 +112,19 @@ export function addPoint(live: Live, s: Side): Live {
   return { ...live, log: (live.log ?? "") + s, at: Date.now() };
 }
 /** ย้อนแต้มล่าสุด */
+export function awaitingEnds(live: Live): boolean {
+  return derive(live).changeEnds && !live.ends?.includes(live.log?.length ?? 0);
+}
+export function confirmEnds(live: Live): Live {
+  if (!awaitingEnds(live)) return live;
+  return { ...live, swap: !live.swap, ends: [...(live.ends ?? []), live.log!.length], at: Date.now() };
+}
 export function undo(live: Live): Live {
   const log = live.log ?? "";
-  return log ? { ...live, log: log.slice(0, -1), saved: false, at: Date.now() } : live;
+  if (!log || live.saved) return live;
+  const ends = live.ends ?? [];
+  return { ...live, log: log.slice(0, -1), ends: ends.filter(n => n < log.length),
+    swap: ends.includes(log.length) ? !live.swap : live.swap, at: Date.now() };
 }
 
 /** ผลที่จะบันทึก: จำนวนเกมที่ชนะของ A/B */
@@ -129,6 +141,7 @@ export function normalizeLive(raw: unknown): Live {
     bestOf: clampBest(x.bestOf),
     log: typeof x.log === "string" ? x.log.replace(/[^ab]/g, "").slice(0, 600) : "",
     first: x.first === "a" || x.first === "b" ? x.first : undefined,
+    ends: Array.isArray(x.ends) ? x.ends.filter(n => Number.isInteger(n) && n > 0 && n <= 600).slice(0, 9) : [],
     noServe: !!x.noServe, swap: !!x.swap, saved: !!x.saved,
     at: typeof x.at === "number" ? x.at : undefined,
   };
