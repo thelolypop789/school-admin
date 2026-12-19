@@ -46,8 +46,20 @@ d = L.derive({ log: rep('a', 5), bestOf: 5 }); t('non-deciding 5 no change', !d.
 // undo
 t('undo', L.undo({ log: 'ab' }).log === 'a' && L.undo({ log: '' }).log === '');
 // normalize
-const nl = L.normalizeLive({ log: 'abxz<b', bestOf: 9, first: 'c', draw: 2, match: 'g0m1' });
+const nl = L.normalizeLive({ log: 'abxz<b', bestOf: 8, first: 'c', draw: 2, match: 'g0m1' });
 t('normalize', nl.log === 'abb' && nl.bestOf === 5 && nl.first === undefined && nl.draw === 2 && L.hasMatch({ ...nl, a: '0-1', b: '1-1' }));
+const nine = L.normalizeLive({ bestOf: 9, log: rep('a', 44) });
+t('best of nine needs five wins', !L.derive(nine).finished && L.finalScore({ ...nine, log: rep('a',55) }).sa === 5);
+const boundary = { bestOf: 3, log: rep('a',11), swap: false };
+const swapped = L.normalizeLive(L.confirmEnds(boundary));
+t('confirm once across refresh', swapped.swap && !L.awaitingEnds(swapped) && L.confirmEnds(swapped) === swapped);
+const returned = L.undo(L.addPoint(swapped,'b'));
+t('undo first rally keeps confirmed sides', returned.swap && !L.awaitingEnds(returned));
+const before = L.undo(returned);
+t('undo game point restores original sides', !before.swap && L.awaitingEnds(L.addPoint(before,'a')));
+const deciding = L.confirmEnds({ ...swapped, log: swapped.log + rep('b',11) + rep('a',5) });
+t('deciding switch', !deciding.swap && L.undo(deciding).swap && !L.awaitingEnds(deciding));
+t('saved match is locked', L.undo({saved:true, log:'aaa'}).log === 'aaa');
 // สุ่มทั้งคู่ 2000 ครั้ง: แต้มรวมตรง, เกมที่จบถูกกติกา
 for (let s = 1; s <= 2000; s++) {
   let x = s, log = '';
