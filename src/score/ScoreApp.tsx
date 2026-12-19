@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeftRight, Check, Repeat, ChevronLeft, Maximize2, Minimize2, RotateCcw, Trophy, Wifi, WifiOff } from "lucide-react";
+import { ArrowLeftRight, Check, ClipboardList, Printer, Repeat, ChevronLeft, Maximize2, Minimize2, RotateCcw, Trophy, Wifi, WifiOff } from "lucide-react";
 import { SCHOOL_NAME } from "../lib/brand";
 import { supabase } from "../lib/supabase";
 import { displayName, normalize, playableMatches, type DrawState } from "../lib/sportDraw";
-import { addPoint, derive, finalScore, hasMatch, need, normalizeLive, undo, type Live, type Side } from "../lib/score";
+import { addPoint, derive, finalScore, hasMatch, need, normalizeLive, sheetOf, undo, type Live, type Side } from "../lib/score";
+import { ScoreSheet } from "../components/ScoreSheet";
 import { ApiError, call, forgetToken, saveCode, saveToken, savedCode, savedToken } from "./api";
 
 /** กรอกคะแนนสด /score/<token> และป้ายคะแนนจอเดี่ยว /board/<โต๊ะ> — ไม่ต้องล็อกอิน คุยกับ edge function sport-score */
@@ -239,6 +240,8 @@ function Entry({ token }: { token: string }) {
   const [live, setLive] = useState<Live>({});
   const [sync, setSync] = useState<Sync>("ok");
   const [syncErr, setSyncErr] = useState("");
+  /** หน้าพิมพ์ใบบันทึกคะแนนของคู่ที่เพิ่งจบ (เก็บ live ไว้ เพราะกดคู่ถัดไปแล้ว live จะว่าง) */
+  const [sheetLive, setSheetLive] = useState<Live | null>(null);
   const pending = useRef<Live | null>(null);
   const sending = useRef(false);
 
@@ -317,12 +320,30 @@ function Entry({ token }: { token: string }) {
     </div>
   );
 
+  if (sheetLive) {
+    const dr = draws.find((x) => x.id === sheetLive.draw);
+    const f = finalScore(sheetLive);
+    return (
+      <div className="sc-print">
+        <div className="no-print ss-print-bar sc-print-bar">
+          <button className="sc-btn" onClick={() => setSheetLive(null)}><ChevronLeft size={18} />กลับ</button>
+          <button className="sc-btn primary" onClick={() => window.print()}><Printer size={18} />พิมพ์</button>
+        </div>
+        {dr && f && sheetLive.match && sheetLive.a && sheetLive.b
+          ? <ScoreSheet s={dr.state} title={dr.title} event={localStorage.getItem("ss-event")?.trim() || undefined}
+              m={{ id: sheetLive.match, a: sheetLive.a, b: sheetLive.b, label: sheetLive.label ?? "" }}
+              live={{ sheet: { ...sheetOf(sheetLive), court: data.court.label, t1: sheetLive.at }, sa: f.sa, sb: f.sb }} />
+          : <p className="sc-warn">ไม่พบข้อมูลคู่นี้</p>}
+      </div>
+    );
+  }
+
   return (
     <div className="sc-app sc-entry">
       {head}
       {sync === "error" && syncErr && <p className="sc-warn">{syncErr}</p>}
       {hasMatch(live)
-        ? <Scoring live={live} push={push} token={token} court={data.court.id} reload={load} />
+        ? <Scoring live={live} push={push} token={token} court={data.court.id} reload={load} onSheet={() => setSheetLive(live)} />
         : <Pick draws={draws} onPick={(d, id, label, a, b) => push({
             draw: d.id, match: id, title: d.title, label, a, b, an: displayName(d.state, a), bn: displayName(d.state, b),
             bestOf: d.state.bestOf, log: "", at: Date.now(),
@@ -370,7 +391,7 @@ function Pick({ draws, onPick }: { draws: DrawItem[]; onPick: (d: DrawItem, matc
   );
 }
 
-function Scoring({ live, push, token, court, reload }: { live: Live; push: (l: Live) => void; token: string; court: number; reload: () => Promise<unknown> }) {
+function Scoring({ live, push, token, court, reload, onSheet }: { live: Live; push: (l: Live) => void; token: string; court: number; reload: () => Promise<unknown>; onSheet: () => void }) {
   const d = derive(live);
   const [confirmNew, setConfirmNew] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -419,7 +440,7 @@ function Scoring({ live, push, token, court, reload }: { live: Live; push: (l: L
     if (!f || !live.draw || !live.match || !live.a || !live.b) return;
     setSaving(true); setErr("");
     try {
-      await call({ action: "finish", token, draw: live.draw, match: live.match, a: live.a, b: live.b, sa: f.sa, sb: f.sb });
+      await call({ action: "finish", token, draw: live.draw, match: live.match, a: live.a, b: live.b, sa: f.sa, sb: f.sb, sheet: sheetOf(live) });
       push({ ...live, saved: true, at: Date.now() });
       reload();
     } catch (e) { setErr((e as Error).message); }
@@ -436,7 +457,7 @@ function Scoring({ live, push, token, court, reload }: { live: Live; push: (l: L
         <div className="sc-done">
           <b><Trophy size={20} /> {d.winner === "a" ? live.an : live.bn} ชนะ {Math.max(...d.won)}–{Math.min(...d.won)} เกม</b>
           {live.saved
-            ? <><p className="ok"><Check size={18} /> บันทึกผลเข้าตารางแล้ว</p><button className="sc-btn primary" onClick={() => push({})}>คู่ถัดไป</button></>
+            ? <><p className="ok"><Check size={18} /> บันทึกผลเข้าตารางแล้ว</p><button className="sc-btn" onClick={onSheet}><ClipboardList size={18} />พิมพ์ใบบันทึกคะแนน</button><button className="sc-btn primary" onClick={() => push({})}>คู่ถัดไป</button></>
             : <button className="sc-btn primary" disabled={saving} onClick={finish}>{saving ? "กำลังบันทึก…" : "ยืนยันผล บันทึกเข้าตาราง"}</button>}
           {err && <p className="sc-warn">{err}</p>}
         </div>

@@ -19,7 +19,7 @@ export const DEFAULT_COLLEGES = [
 ];
 
 /** ผลการแข่งของคู่หนึ่ง: เก็บรหัสทีมไว้ด้วย ถ้าคู่เปลี่ยน (แก้ผลรอบก่อน) ผลเดิมจะไม่ถูกนำมาใช้ */
-export type Result = { a: string; b: string; sa: number; sb: number };
+export type Result = { a: string; b: string; sa: number; sb: number; /** ใบบันทึกคะแนนจากกรอกคะแนนสด (อ่านด้วย normalizeSheet ใน score.ts) */ sheet?: unknown };
 export type SkipReason = "same" | "dead";
 /** หนึ่งลูกที่จับ: ทีม → กลุ่ม + กลุ่มที่ดูแล้วข้าม (เหตุผล) ตามลำดับที่ดู */
 export type DrawStep = { team: string; group: number; skipped: { group: number; reason: SkipReason; with?: string }[] };

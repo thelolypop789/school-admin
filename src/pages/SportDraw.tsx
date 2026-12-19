@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowDown, ArrowLeft, ArrowUp, Check, Maximize2, Minimize2, Printer, Shuffle, Trophy, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Check, ClipboardList, Maximize2, Minimize2, Printer, Shuffle, Trophy, X } from "lucide-react";
 import { navigate } from "../lib/router";
 import { useMe } from "../lib/me";
 import { supabase, errText } from "../lib/supabase";
@@ -16,6 +16,8 @@ type Tab = "draw" | "groups" | "bracket" | "settings";
 const TABS: { id: Tab; label: string; team?: boolean }[] = [
   { id: "draw", label: "จับสลาก" }, { id: "groups", label: "รอบแบ่งกลุ่ม" }, { id: "bracket", label: "สายน็อกเอาต์" }, { id: "settings", label: "ตั้งค่า", team: true },
 ];
+/** ไปหน้าพิมพ์ใบบันทึกคะแนนของคู่ (หน้านี้อยู่ที่ /sports/<id>) */
+const openSheet = (m: Match) => navigate(`${location.pathname.replace(/\/+$/, "")}/sheet/${m.id}`);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
@@ -53,6 +55,7 @@ export default function SportDraw({ id }: { id: number }) {
           ))}
         </div>
         <button className="btn" onClick={() => navigate(`/sports/${id}/print`)}><Printer size={16} />พิมพ์</button>
+        <button className="btn" onClick={() => navigate(`/sports/${id}/sheets`)}><ClipboardList size={16} />ใบบันทึกคะแนน</button>
       </ModuleHero>
 
       {tab === "draw" && <DrawPanel s={s} title={row.title} canEdit={team} save={save} holdPoll={holdPoll} />}
@@ -343,6 +346,7 @@ function MatchRow({ s, m, n, canEdit, onEdit }: { s: DrawState; m: Match; n: num
       </button>
       <span className={r?.winner === m.b ? "win" : ""}>{m.b ? teamName(s, m.b, true) : "–"}</span>
       {staleResult(s, m) && <span className="chip bad">ผลเดิมคู่ไม่ตรง</span>}
+      {m.a && m.b && <button className="icon-btn" onClick={() => openSheet(m)} aria-label={`ใบบันทึกคะแนน ${m.label}`} title="ใบบันทึกคะแนน"><ClipboardList size={16} /></button>}
     </li>
   );
 }
@@ -386,6 +390,7 @@ function ScoreModal({ s, m, save, onClose }: { s: DrawState; m: Match; save: Sav
         {!ok && <p className="error small">สกอร์ต้องมีฝ่ายหนึ่งได้ {n} อีกฝ่ายน้อยกว่า {n}</p>}
         {err && <p className="error">{err}</p>}
         <button className="btn primary big" disabled={!ok || busy} onClick={() => put({ ...s.results, [m.id]: { a: m.a!, b: m.b!, sa, sb } })}>บันทึกผล</button>
+        <button className="btn big" onClick={() => openSheet(m)}><ClipboardList size={16} />พิมพ์ใบบันทึกคะแนน</button>
         {s.results[m.id] && <button className="btn big danger" disabled={busy} onClick={() => put(rest)}>ลบผลคู่นี้</button>}
       </div>
     </Modal>
