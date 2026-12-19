@@ -1641,45 +1641,6 @@ a.btn { text-decoration: none; color: inherit; }
 .sc-app .muted { color: var(--muted); }
 .sc-app .small { font-size: .82rem; }
 
-/* ป้ายคะแนน (จอทีวี/แท็บเล็ตข้างโต๊ะ) */
-.sc-board { --sb-bg: #0a1a33; --sb-card: #10284d; --sb-line: rgb(255 255 255 / .1); --sb-hi: #ffd166; background: var(--sb-bg); color: #fff; display: grid; grid-template-rows: auto 1fr auto; }
-.sc-board .sc-msg { color: rgb(255 255 255 / .7); min-height: 0; }
-.sc-board .muted { color: rgb(255 255 255 / .6); }
-.sc-board-top { display: flex; align-items: center; gap: .8rem; padding: clamp(.6rem, 2vh, 1.2rem) clamp(1rem, 3vw, 2.4rem); font-size: clamp(1.1rem, 3.2vh, 2rem); }
-.sc-board-top b { margin-right: auto; letter-spacing: .02em; }
-.sc-net { display: inline-flex; opacity: .45; }
-.sc-net.on { color: #6ee7a8; opacity: .9; }
-.sc-icon { background: transparent; border: 1px solid var(--sb-line); color: inherit; border-radius: 10px; padding: .35rem; display: inline-flex; cursor: pointer; }
-.sc-board-err { margin: 0; padding: .4rem 1rem; text-align: center; color: #ffb4a8; font-size: .9rem; }
-.sc-idle p { font-size: clamp(1.4rem, 5vh, 3rem); margin: 0; }
-.sc-board { height: 100dvh; overflow: hidden; }
-.sc-sb { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: clamp(.5rem, 1.8vh, 1.2rem); min-height: 0; padding: 0 clamp(.7rem, 2vw, 1.6rem) clamp(.7rem, 2vh, 1.6rem); }
-.sc-sb-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem 1rem; font-size: clamp(1rem, 2.8vh, 1.7rem); font-weight: 600; }
-.sc-tag { font-size: 1em; font-weight: 700; padding: .2em .8em; border-radius: 999px; background: rgb(255 255 255 / .1); white-space: nowrap; }
-.sc-tag small { font-weight: 400; opacity: .7; font-size: .75em; }
-.sc-tag.hot { background: #dc2626; animation: sc-hot 1.4s ease-in-out infinite; }
-.sc-tag.done { background: var(--sb-hi); color: #1a1300; }
-@keyframes sc-hot { 50% { opacity: .65; } }
-.sc-panels { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(.5rem, 1.4vw, 1rem); min-height: 0; }
-@media (orientation: portrait) { .sc-panels { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; } }
-.sc-panel { container-type: size; min-height: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; justify-items: center; gap: 1.5cqh;
-  padding: 3cqh 3cqw; border-radius: clamp(16px, 2.4vh, 28px); background: linear-gradient(160deg, #1f5fd1, #0c2f73); }
-.sc-panel.b { background: linear-gradient(160deg, #b4233a, #5e0c1d); }
-.sc-panel.win { box-shadow: inset 0 0 0 .5cqmin var(--sb-hi); }
-.sc-panel.lose { opacity: .5; }
-.sc-pname { max-width: 100%; text-align: center; font-weight: 700; line-height: 1.3; font-size: clamp(1rem, min(6.5cqw, 9cqh), 4rem);
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-.sc-pserve { min-height: calc(min(5cqw, 7cqh) * 1.6); display: flex; gap: .4em; font-size: clamp(.9rem, min(5cqw, 7cqh), 2.6rem); }
-.sc-pserve span { display: inline-flex; align-items: center; gap: .35em; padding: .1em .7em; border-radius: 999px; background: var(--sb-hi); color: #2b1d00; font-weight: 800; }
-.sc-pserve i { width: .55em; height: .55em; border-radius: 50%; background: #2b1d00; }
-.sc-pserve span.won { background: #fff; }
-.sc-ppts { align-self: center; font-weight: 800; line-height: .9; font-size: min(62cqh, 52cqw); font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
-.sc-pgames { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .5em; font-size: clamp(.9rem, min(4.5cqw, 6.5cqh), 2.4rem); font-variant-numeric: tabular-nums; }
-.sc-pwon { padding: .05em .6em; border-radius: .5em; background: rgb(0 0 0 / .28); }
-.sc-pwon b { font-size: 1.3em; color: var(--sb-hi); }
-.sc-pgames em { font-style: normal; min-width: 1.7em; text-align: center; opacity: .55; }
-.sc-pgames em.w { opacity: 1; font-weight: 700; }
-
 /* หน้ากรอกคะแนน (มือถือของกรรมการ) */
 .sc-entry { display: flex; flex-direction: column; max-width: 980px; margin: 0 auto; }
 .sc-entry-top { display: flex; align-items: center; gap: .6rem; padding: .7rem 1rem; background: var(--sport-a, #1d4ed8); color: #fff; position: sticky; top: 0; z-index: 2; }

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeftRight, Check, Repeat, ChevronLeft, Maximize2, Minimize2, RotateCcw, Trophy, Wifi, WifiOff } from "lucide-react";
+import { ArrowLeftRight, Check, Repeat, ChevronLeft, RotateCcw, Trophy } from "lucide-react";
 import { SCHOOL_NAME } from "../lib/brand";
-import { supabase } from "../lib/supabase";
+import Board from "./Board";
 import { displayName, normalize, playableMatches, type DrawState } from "../lib/sportDraw";
-import { addPoint, derive, finalScore, hasMatch, need, normalizeLive, undo, type Live, type Side } from "../lib/score";
+import { addPoint, derive, finalScore, hasMatch, normalizeLive, undo, type Live, type Side } from "../lib/score";
 import { ApiError, call, forgetToken, saveCode, saveToken, savedCode, savedToken } from "./api";
 
 /** กรอกคะแนนสด /score/<token> และป้ายคะแนนจอเดี่ยว /board/<โต๊ะ> — ไม่ต้องล็อกอิน คุยกับ edge function sport-score */
@@ -109,118 +109,6 @@ function Courts({ mode }: { mode: "score" | "board" }) {
           </form>
         </div>
       )}
-    </div>
-  );
-}
-
-// ============================================================ ป้ายคะแนน
-type BoardData = { id: number; label: string; live: unknown; version: number; updated_at: string };
-
-function Board({ court }: { court: number }) {
-  const [data, setData] = useState<BoardData | null>(null);
-  const [err, setErr] = useState("");
-  const [rt, setRt] = useState(false);
-  const [full, setFull] = useState(false);
-  const busy = useRef(false);
-  const again = useRef(false);
-
-  const load = useCallback(async () => {
-    if (busy.current) { again.current = true; return; }
-    busy.current = true;
-    do {
-      again.current = false;
-      try {
-        const d = await call<BoardData>({ action: "board", court });
-        setData((old) => (old && old.version > d.version ? old : d));
-        setErr("");
-      } catch (e) {
-        setErr(e instanceof ApiError && e.code === "not_found" ? `ไม่พบโต๊ะ ${court}` : (e as Error).message);
-      }
-    } while (again.current);
-    busy.current = false;
-  }, [court]);
-
-  // สัญญาณจาก Realtime (ไม่มีข้อมูลในสัญญาณ ดึงคะแนนจริงจากเซิร์ฟเวอร์) + ดึงซ้ำเป็นระยะกันพลาด
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- ดึงคะแนนจากเซิร์ฟเวอร์ (setState หลัง await)
-    load();
-    const ch = supabase.channel(`sport-court-${court}`)
-      .on("broadcast", { event: "live" }, () => load())
-      .subscribe((st) => setRt(st === "SUBSCRIBED"));
-    return () => { supabase.removeChannel(ch); };
-  }, [court, load]);
-  useEffect(() => {
-    const t = setInterval(load, rt ? 15000 : 2500);
-    return () => clearInterval(t);
-  }, [rt, load]);
-  useEffect(() => {
-    document.title = `ป้ายคะแนน โต๊ะ ${court} · ${SCHOOL_NAME}`;
-    // กันจอดับระหว่างแข่ง (ถ้าเบราว์เซอร์รองรับ)
-    let lock: { release: () => Promise<void> } | null = null;
-    const wl = (navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<{ release: () => Promise<void> }> } }).wakeLock;
-    const get = () => wl?.request("screen").then((l) => { lock = l; }).catch(() => {});
-    get();
-    const vis = () => { if (document.visibilityState === "visible") get(); };
-    document.addEventListener("visibilitychange", vis);
-    const fs = () => setFull(!!document.fullscreenElement);
-    document.addEventListener("fullscreenchange", fs);
-    return () => { lock?.release().catch(() => {}); document.removeEventListener("visibilitychange", vis); document.removeEventListener("fullscreenchange", fs); };
-  }, [court]);
-
-  const live = data ? normalizeLive(data.live) : null;
-  return (
-    <div className="sc-app sc-board">
-      <div className="sc-board-top">
-        <b>{data?.label || `โต๊ะ ${court}`}</b>
-        <span className={`sc-net ${rt ? "on" : ""}`} title={rt ? "เชื่อมต่อสด" : "ดึงคะแนนทุก 2–3 วินาที"}>{rt ? <Wifi size={18} /> : <WifiOff size={18} />}</span>
-        <button className="sc-icon" onClick={() => (full ? document.exitFullscreen?.() : document.documentElement.requestFullscreen?.())?.catch(() => {})} aria-label={full ? "ออกจากเต็มจอ" : "เต็มจอ"}>
-          {full ? <Minimize2 size={20} /> : <Maximize2 size={20} />}
-        </button>
-      </div>
-      {err && !data && <div className="sc-msg"><p>{err}</p></div>}
-      {!data && !err && <div className="sc-msg"><p>กำลังโหลด…</p></div>}
-      {live && (hasMatch(live) ? <Scoreboard live={live} /> : (
-        <div className="sc-msg sc-idle"><Trophy size={56} /><p>รอคู่ถัดไป</p></div>
-      ))}
-      {err && data && <p className="sc-board-err">{err} · กำลังลองใหม่</p>}
-    </div>
-  );
-}
-
-/** ป้ายคะแนน (แท็บเล็ต/ทีวี): ฝั่งละแผ่น — ชื่อ · ผู้เสิร์ฟ · แต้มตัวใหญ่ · เกมที่ชนะ + แต้มเกมก่อนหน้า
- *  แนวนอน = ซ้าย/ขวา (ตามปุ่ม "สลับฝั่ง" ของกรรมการ), แนวตั้ง = บน/ล่าง; ตัวเลขปรับตามขนาดแผ่น (container query) */
-export function Scoreboard({ live }: { live: Live }) {
-  const d = derive(live);
-  const deuce = d.cur[0] >= 10 && d.cur[1] >= 10;
-  const serveNo = deuce ? 0 : ((d.cur[0] + d.cur[1]) % 2) + 1;
-  const panel = (s: Side) => {
-    const i = s === "a" ? 0 : 1;
-    const win = d.winner === s;
-    return (
-      <div className={`sc-panel ${s}${win ? " win" : ""}${d.finished && !win ? " lose" : ""}`}>
-        <div className="sc-pname">{(s === "a" ? live.an : live.bn) || "–"}</div>
-        <div className="sc-pserve">
-          {d.server === s && <span><i />เสิร์ฟ{serveNo ? ` ${serveNo}/2` : ""}</span>}
-          {win && <span className="won"><Trophy size="1em" />ชนะ</span>}
-        </div>
-        <div className="sc-ppts">{d.finished ? d.won[i] : d.cur[i]}</div>
-        <div className="sc-pgames">
-          <span className="sc-pwon">เกม <b>{d.won[i]}</b></span>
-          {d.games.map((g, k) => <em key={k} className={g[i] > g[1 - i] ? "w" : ""}>{g[i]}</em>)}
-        </div>
-      </div>
-    );
-  };
-  const tag = d.finished ? `จบการแข่งขัน ${Math.max(...d.won)}–${Math.min(...d.won)}`
-    : d.matchPoint ? "แมตช์พอยต์" : d.gamePoint ? "เกมพอยต์" : d.changeEnds ? "เปลี่ยนแดน" : `เกมที่ ${d.gameNo}`;
-  const [l, r]: Side[] = live.swap ? ["b", "a"] : ["a", "b"];
-  return (
-    <div className="sc-sb">
-      <div className="sc-sb-head">
-        <span>{live.title} <span className="muted">· {live.label}</span></span>
-        <span className={`sc-tag ${d.finished ? "done" : d.matchPoint || d.gamePoint ? "hot" : ""}`}>{tag}<small> · ชนะ {need(live.bestOf ?? 5)} ใน {live.bestOf ?? 5}</small></span>
-      </div>
-      <div className="sc-panels">{panel(l)}{panel(r)}</div>
     </div>
   );
 }
