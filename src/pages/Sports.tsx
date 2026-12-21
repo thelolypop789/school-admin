@@ -12,14 +12,17 @@ import { drawDone, entered, groupsOf, isSportTeam, newState, normalize, podium, 
 const SportDraw = lazy(() => import("./SportDraw"));
 const SportPrint = lazy(() => import("./SportPrint"));
 const SportSheets = lazy(() => import("./SportSheets"));
+const SportCheckin = lazy(() => import("./SportCheckin"));
 
 
 
-/** /sports = รายการจับสลาก · /sports/<id> = จับสลาก/ผล/สาย · /sports/<id>/print = พิมพ์ · /sports/<id>/sheets|sheet/<คู่> = ใบบันทึกคะแนน */
+/** /sports = รายการจับสลาก · /sports/<id> = จับสลาก/ผล/สาย · /sports/<id>/print = พิมพ์ · /sports/<id>/sheets|sheet/<คู่> = ใบบันทึกคะแนน · /sports/<id>/checkin = แบบรายงานตัว */
 export default function Sports() {
   const path = usePath();
   const sh = path.match(/^\/sports\/(\d+)\/(?:sheets|sheet\/([a-z0-9]{1,4}))\/?$/);
   if (sh) return <SportSheets id={Number(sh[1])} match={sh[2]} />;
+  const ck = path.match(/^\/sports\/(\d+)\/checkin\/?$/);
+  if (ck) return <SportCheckin id={Number(ck[1])} />;
   const m = path.match(/^\/sports\/(\d+)(\/print)?\/?$/);
   if (m) return m[2] ? <SportPrint id={Number(m[1])} /> : <SportDraw id={Number(m[1])} />;
   return <SportList />;

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowDown, ArrowLeft, ArrowUp, Check, ClipboardList, Maximize2, Minimize2, Printer, Shuffle, Trophy, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Check, ClipboardCheck, ClipboardList, Maximize2, Minimize2, Printer, Shuffle, Trophy, X } from "lucide-react";
 import { navigate } from "../lib/router";
 import { useMe } from "../lib/me";
 import { supabase, errText } from "../lib/supabase";
@@ -56,6 +56,7 @@ export default function SportDraw({ id }: { id: number }) {
         </div>
         <button className="btn" onClick={() => navigate(`/sports/${id}/print`)}><Printer size={16} />พิมพ์</button>
         <button className="btn" onClick={() => navigate(`/sports/${id}/sheets`)}><ClipboardList size={16} />ใบบันทึกคะแนน</button>
+        <button className="btn" onClick={() => navigate(`/sports/${id}/checkin`)}><ClipboardCheck size={16} />แบบรายงานตัว</button>
       </ModuleHero>
 
       {tab === "draw" && <DrawPanel s={s} title={row.title} canEdit={team} save={save} holdPoll={holdPoll} />}
