@@ -4,7 +4,7 @@ import { SCHOOL_NAME } from "../lib/brand";
 import Board from "./Board";
 import { displayName, normalize, playableMatches, type DrawState } from "../lib/sportDraw";
 import "./referee.css";
-import { awaitingEnds, confirmEnds, need, addPoint, derive, finalScore, hasMatch, normalizeLive, sheetOf, undo, type Live, type Side } from "../lib/score";
+import { DEFAULT_EVENT, awaitingEnds, confirmEnds, need, addPoint, derive, finalScore, hasMatch, normalizeLive, sheetOf, undo, type Live, type Side } from "../lib/score";
 import { ScoreSheet } from "../components/ScoreSheet";
 import { ApiError, call, forgetToken, saveCode, saveToken, savedCode, savedToken } from "./api";
 
@@ -221,7 +221,7 @@ function Entry({ token }: { token: string }) {
           <button className="sc-btn primary" onClick={() => window.print()}><Printer size={18} />พิมพ์</button>
         </div>
         {dr && f && sheetLive.match && sheetLive.a && sheetLive.b
-          ? <ScoreSheet s={dr.state} title={dr.title} event={localStorage.getItem("ss-event")?.trim() || undefined}
+          ? <ScoreSheet s={dr.state} title={dr.title} event={localStorage.getItem("ss-event")?.trim() || DEFAULT_EVENT}
               m={{ id: sheetLive.match, a: sheetLive.a, b: sheetLive.b, label: sheetLive.label ?? "" }}
               live={{ sheet: { ...sheetOf(sheetLive), court: data.court.label, t1: sheetLive.at }, sa: f.sa, sb: f.sb }} />
           : <p className="sc-warn">ไม่พบข้อมูลคู่นี้</p>}

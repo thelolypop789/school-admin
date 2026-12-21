@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { DEFAULT_EVENT } from "../lib/score";
 import { ArrowLeft, Printer } from "lucide-react";
 import { navigate } from "../lib/router";
 import { useSportDraw } from "../lib/useSportDraw";
@@ -16,7 +17,7 @@ function rowsOf(s: DrawState): { group: string; team: string }[] {
 /** /sports/<id>/checkin = แบบรายงานตัวนักกีฬา (A4 ใบรวมทุกทีม เรียงตามกลุ่ม) */
 export default function SportCheckin({ id }: { id: number }) {
   const { row, err } = useSportDraw(id, { poll: false });
-  const [event, setEvent] = useState(() => localStorage.getItem(EVENT_KEY) ?? "");
+  const [event, setEvent] = useState(() => localStorage.getItem(EVENT_KEY) ?? DEFAULT_EVENT);
   if (err) return <p className="error">{err}</p>;
   if (!row) return <div className="spinner" />;
   return (
@@ -24,7 +25,7 @@ export default function SportCheckin({ id }: { id: number }) {
       <div className="no-print ss-print-bar">
         <button className="btn" onClick={() => navigate(`/sports/${id}`)}><ArrowLeft size={16} />กลับ</button>
         <label>ชื่อการแข่งขัน
-          <input type="text" value={event} placeholder="เช่น การแข่งขันกีฬาเบญจพิทย์ 2569"
+          <input type="text" value={event} placeholder={DEFAULT_EVENT}
             onChange={(e) => { setEvent(e.target.value); localStorage.setItem(EVENT_KEY, e.target.value); }} />
         </label>
         <button className="btn primary" onClick={() => window.print()}><Printer size={16} />พิมพ์</button>

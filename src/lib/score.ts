@@ -50,6 +50,9 @@ export type Sheet = {
   t1?: number;
 };
 
+/** ชื่อการแข่งขันบนใบบันทึกคะแนน/ใบรายงานตัว (แก้ได้ในแถบบนหน้าพิมพ์ เก็บ localStorage ss-event) */
+export const DEFAULT_EVENT = "การแข่งขันกีฬาปาริชาติเกมส์ ครั้งที่ 5";
+
 export const POINTS = 11;
 export const need = (bestOf: number) => Math.floor(bestOf / 2) + 1;
 const clampBest = (n: unknown) => ([1, 3, 5, 7, 9].includes(Number(n)) ? Number(n) : 5);
