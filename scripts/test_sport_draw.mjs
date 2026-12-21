@@ -171,5 +171,18 @@ for (let seed = 1; seed <= 1000; seed++) {
   t('normalize ko/source', L.normalize({ ko: 'sf', source: ' x ' }).ko === 'sf' && L.normalize({ ko: 'zz' }).ko === 'qf' && L.normalize({ source: ' x ' }).source === 'x');
 }
 
+// จำนวนเกมแยกรอบ: แบ่งกลุ่ม 2 ใน 3 · น็อกเอาต์ 3 ใน 5
+{
+  const s6 = mk([['0-1', '1-2', '2-2'], [], [], []]);
+  s6.bestOf = 5; s6.groupBestOf = 3;
+  const g = L.groupMatches(s6, 0)[0];
+  t('bestOfFor group/ko', L.bestOfFor(s6, 'g0m1') === 3 && L.bestOfFor(s6, 'sf1') === 5 && L.bestOfFor(s6, 'f') === 5 && L.bestOfFor(s6, '3p') === 5);
+  s6.results[g.id] = { a: g.a, b: g.b, sa: 2, sb: 1 };
+  t('group 2-1 valid in bo3', L.resultOf(s6, g)?.winner === g.a);
+  s6.results[g.id] = { a: g.a, b: g.b, sa: 3, sb: 0 };
+  t('group 3-0 invalid in bo3', L.resultOf(s6, g) === null && L.staleResult(s6, g));
+  t('formatText split', L.formatText(s6) === 'แบ่งกลุ่ม ชนะ 2 ใน 3 เกม · น็อกเอาต์ ชนะ 3 ใน 5 เกม' && L.formatText({ bestOf: 5, groupBestOf: 5 }) === 'ชนะ 3 ใน 5 เกม');
+  t('normalize old data groupBestOf = bestOf', L.normalize({ bestOf: 3 }).groupBestOf === 3 && L.normalize({ bestOf: 5, groupBestOf: 3 }).groupBestOf === 3 && L.normalize({ groupBestOf: 4 }).groupBestOf === 5);
+}
 console.log(`${n - bad}/${n} ผ่าน`);
 process.exit(bad ? 1 : 0);

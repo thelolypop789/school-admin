@@ -1,6 +1,6 @@
 import { SCHOOL_NAME } from "../lib/brand";
 import { normalizeSheet, sheetGames, type Sheet } from "../lib/score";
-import { groupLabel, need, resultOf, teamName, type DrawState, type Match } from "../lib/sportDraw";
+import { bestOfFor, groupLabel, need, resultOf, teamName, type DrawState, type Match } from "../lib/sportDraw";
 
 /**
  * ใบบันทึกคะแนนเทเบิลเทนนิส 1 คู่ (A4) ตามแบบฟอร์มของโรงเรียน
@@ -37,7 +37,8 @@ export function ScoreSheet({ s, title, event, m, live }: {
   const flip = !!stored && stored.a === m.b;
   const base = live ?? (r ? { sheet: normalizeSheet(stored?.sheet), sa: stored!.sa, sb: stored!.sb } : null);
   const sheet = base?.sheet ?? null;
-  let games = base ? sheetGames(sheet, s.bestOf, base.sa, base.sb) : null;
+  const bo = bestOfFor(s, m.id);
+  let games = base ? sheetGames(sheet, bo, base.sa, base.sb) : null;
   let first = games ? sheet?.first : undefined;
   if (flip && !live) {
     games = games?.map(([x, y]) => [y, x]) ?? null;
@@ -47,8 +48,8 @@ export function ScoreSheet({ s, title, event, m, live }: {
   const an = m.a ? teamName(s, m.a) : "", bn = m.b ? teamName(s, m.b) : "";
   const winner = sa == null || sb == null ? "" : sa > sb ? an : bn;
   const kind = KINDS.find((k) => title.includes(k));
-  const n = need(s.bestOf);
-  const blocks = s.bestOf <= 5 ? s.bestOf : Math.max(5, games?.length ?? 0);
+  const n = need(bo);
+  const blocks = bo <= 5 ? bo : Math.max(5, games?.length ?? 0);
   const t0 = games ? sheet?.t0 : undefined, t1 = games ? sheet?.t1 : undefined;
 
   const box = (on: boolean) => <span className={`ss-box ${on ? "on" : ""}`}>{on ? "✓" : ""}</span>;
@@ -107,7 +108,7 @@ export function ScoreSheet({ s, title, event, m, live }: {
         <div className="ss-grid2"><p>ประเภทคู่ — ผู้เสิร์ฟคนแรก {line()}</p><p>ผู้รับคนแรก {line()}</p></div>
       </div>
 
-      <p className="ss-rule">ขีด / ลงในช่องทุกครั้งที่ได้แต้ม · เกมละ 11 แต้ม หากเสมอ 10–10 ต้องนำ 2 แต้ม · แข่ง ชนะ {n} ใน {s.bestOf} เกม · เปลี่ยนเสิร์ฟทุก 2 แต้ม (หลัง 10–10 เปลี่ยนทุกแต้ม)</p>
+      <p className="ss-rule">ขีด / ลงในช่องทุกครั้งที่ได้แต้ม · เกมละ 11 แต้ม หากเสมอ 10–10 ต้องนำ 2 แต้ม · แข่ง ชนะ {n} ใน {bo} เกม · เปลี่ยนเสิร์ฟทุก 2 แต้ม (หลัง 10–10 เปลี่ยนทุกแต้ม)</p>
 
       {Array.from({ length: blocks }, (_, gi) => {
         const g = games?.[gi];

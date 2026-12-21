@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeftRight, Check, ClipboardList, Printer, Repeat, ChevronLeft, RotateCcw, Trophy } from "lucide-react";
 import { SCHOOL_NAME } from "../lib/brand";
 import Board from "./Board";
-import { displayName, normalize, playableMatches, type DrawState } from "../lib/sportDraw";
+import { bestOfFor, displayName, normalize, playableMatches, type DrawState } from "../lib/sportDraw";
 import "./referee.css";
 import { DEFAULT_EVENT, awaitingEnds, confirmEnds, need, addPoint, derive, finalScore, hasMatch, normalizeLive, sheetOf, undo, type Live, type Side } from "../lib/score";
 import { ScoreSheet } from "../components/ScoreSheet";
@@ -237,7 +237,7 @@ function Entry({ token }: { token: string }) {
         ? <Scoring live={live} push={push} token={token} synced={sync === "ok"} reload={load} onSheet={() => setSheetLive(live)} />
         : <Pick draws={draws} draft={draft} cancel={() => setDraft(null)} start={(l) => { setDraft(null); push(l); }} onPick={(d, id, label, a, b) => setDraft({
             draw: d.id, match: id, title: d.title, label, a, b, an: displayName(d.state, a), bn: displayName(d.state, b),
-            bestOf: d.state.bestOf, log: "", at: Date.now(),
+            bestOf: bestOfFor(d.state, id), log: "", at: Date.now(),
           })} />}
     </div>
   );

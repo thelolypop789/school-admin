@@ -26,8 +26,10 @@ export type DrawStep = { team: string; group: number; skipped: { group: number; 
 export type DrawState = {
   v: 1;
   colleges: string[];
-  /** แข่งแบบทีมกี่คู่ (ชนะเกินครึ่ง) */
+  /** แข่งกี่เกมต่อคู่ (ชนะเกินครึ่ง) — รอบน็อกเอาต์ (และรอบแบ่งกลุ่มถ้าไม่ได้ตั้ง groupBestOf) */
   bestOf: number;
+  /** แข่งกี่เกมต่อคู่ ในรอบแบ่งกลุ่ม (เช่น กลุ่ม 2 ใน 3 · น็อกเอาต์ 3 ใน 5) */
+  groupBestOf: number;
   /** มีนัดชิงที่ 3 ไหม (ไม่มี = ที่ 3 ร่วม) */
   thirdPlace: boolean;
   steps: DrawStep[];
@@ -46,8 +48,16 @@ export type DrawState = {
 export type KoFormat = "qf" | "sf";
 export const KO_FORMATS: Record<KoFormat, string> = { qf: "ที่ 1–2 ของกลุ่มเข้ารอบ 8 ทีม (ไขว้สาย)", sf: "ที่ 1 ของกลุ่มเข้ารอบรองชนะเลิศ (A1–B1, C1–D1)" };
 
+const BEST_OF = [3, 5, 7, 9];
+/** จำนวนเกมของคู่นี้: รอบแบ่งกลุ่ม (g…) ใช้ groupBestOf · น็อกเอาต์ใช้ bestOf */
+export const bestOfFor = (s: Pick<DrawState, "bestOf" | "groupBestOf">, matchId: string) => (/^g\d/.test(matchId) ? s.groupBestOf : s.bestOf);
+/** ข้อความรูปแบบการแข่ง เช่น "แบ่งกลุ่ม ชนะ 2 ใน 3 เกม · น็อกเอาต์ ชนะ 3 ใน 5 เกม" */
+export const formatText = (s: Pick<DrawState, "bestOf" | "groupBestOf">) => {
+  const t = (b: number) => `ชนะ ${Math.floor(b / 2) + 1} ใน ${b} เกม`;
+  return s.groupBestOf === s.bestOf ? t(s.bestOf) : `แบ่งกลุ่ม ${t(s.groupBestOf)} · น็อกเอาต์ ${t(s.bestOf)}`;
+};
 export const newState = (colleges = DEFAULT_COLLEGES): DrawState =>
-  ({ v: 1, colleges: [...colleges], bestOf: 5, thirdPlace: false, steps: [], results: {}, tieOrder: {}, names: {}, absent: [], ko: "qf", source: "" });
+  ({ v: 1, colleges: [...colleges], bestOf: 5, groupBestOf: 5, thirdPlace: false, steps: [], results: {}, tieOrder: {}, names: {}, absent: [], ko: "qf", source: "" });
 
 /** อ่าน state จาก DB อย่างระวัง (ข้อมูลเก่า/ผิดรูปไม่ทำให้หน้าแตก) */
 export function normalize(raw: unknown): DrawState {
@@ -57,7 +67,9 @@ export function normalize(raw: unknown): DrawState {
     ? s.colleges.map((c) => String(c ?? "")) : base.colleges;
   return {
     v: 1, colleges,
-    bestOf: [3, 5, 7, 9].includes(Number(s.bestOf)) ? Number(s.bestOf) : 5,
+    bestOf: BEST_OF.includes(Number(s.bestOf)) ? Number(s.bestOf) : 5,
+    // ข้อมูลเก่าไม่มี groupBestOf = เท่ากับ bestOf (ทุกรอบเท่ากัน)
+    groupBestOf: BEST_OF.includes(Number(s.groupBestOf)) ? Number(s.groupBestOf) : BEST_OF.includes(Number(s.bestOf)) ? Number(s.bestOf) : 5,
     thirdPlace: !!s.thirdPlace,
     steps: Array.isArray(s.steps) ? s.steps : [],
     results: s.results && typeof s.results === "object" ? s.results : {},
@@ -210,7 +222,7 @@ export function resultOf(s: DrawState, m: Match): { sa: number; sb: number; winn
   if (r.a === m.a && r.b === m.b) { sa = r.sa; sb = r.sb; }
   else if (r.a === m.b && r.b === m.a) { sa = r.sb; sb = r.sa; }
   else return null;
-  if (!validScore(s.bestOf, sa, sb)) return null;
+  if (!validScore(bestOfFor(s, m.id), sa, sb)) return null;
   return { sa, sb, winner: sa > sb ? m.a : m.b, loser: sa > sb ? m.b : m.a };
 }
 /** มีผลบันทึกไว้แต่คู่ไม่ตรงแล้ว (เพราะแก้ผลรอบก่อน) */

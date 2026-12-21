@@ -4,7 +4,7 @@ import { useSportDraw } from "../lib/useSportDraw";
 import { fmtDateTime } from "../lib/time";
 import { SCHOOL_NAME } from "../lib/brand";
 import {
-  drawDone, entered, GROUPS, isAbsent, isBye, groupLabel, groupMatches, groupsOf, knockout, need, podium, reasonText, resultOf, standings, teamName,
+  drawDone, entered, formatText, GROUPS, isAbsent, isBye, groupLabel, groupMatches, groupsOf, knockout, podium, reasonText, resultOf, standings, teamName,
   type DrawState, type Match,
 } from "../lib/sportDraw";
 
@@ -28,7 +28,7 @@ export default function SportPrint({ id }: { id: number }) {
       </div>
       <div className="print-doc sd-print">
         <h2>ผลการจับสลากแบ่งสาย {row.title}</h2>
-        <p className="sd-print-sub">{SCHOOL_NAME} · ข้อมูล ณ {fmtDateTime(row.updated_at)} · แข่ง {s.bestOf} คู่ ชนะ {need(s.bestOf)}</p>
+        <p className="sd-print-sub">{SCHOOL_NAME} · ข้อมูล ณ {fmtDateTime(row.updated_at)} · {formatText(s)}</p>
 
         {!drawDone(s) && <p><b>ยังจับสลากไม่ครบ ({s.steps.length}/{entered(s).length})</b></p>}
 
