@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowDown, ArrowLeft, ArrowUp, Check, Maximize2, Minimize2, Printer, Shuffle, Trophy, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Check, ClipboardCheck, ClipboardList, Maximize2, Minimize2, Printer, Shuffle, Trophy, X } from "lucide-react";
 import { navigate } from "../lib/router";
 import { useMe } from "../lib/me";
 import { supabase, errText } from "../lib/supabase";
 import { useSportDraw } from "../lib/useSportDraw";
 import { Field, Modal, ModuleHero } from "../components/ui";
 import {
-  allTeams, collegeClass, currentPot, drawDone, drawNext, entered, GROUPS, groupLabel, groupMatches, groupsOf, isAbsent, isBye, isSportTeam,
+  allTeams, bestOfFor, collegeClass, formatText, currentPot, drawDone, drawNext, entered, GROUPS, groupLabel, groupMatches, groupsOf, isAbsent, isBye, isSportTeam,
   knockout, koWinner, need, needsRedraw, PER_GROUP, podium, presentGroupsOf, rankOf, teamId, reasonText, remainingInPot, resultOf, sameCollegeMatch, staleResult,
   KO_FORMATS, standings, teamName, validScore, type DrawState, type KoFormat, type DrawStep, type KoMatch, type Match,
 } from "../lib/sportDraw";
@@ -16,6 +16,8 @@ type Tab = "draw" | "groups" | "bracket" | "settings";
 const TABS: { id: Tab; label: string; team?: boolean }[] = [
   { id: "draw", label: "จับสลาก" }, { id: "groups", label: "รอบแบ่งกลุ่ม" }, { id: "bracket", label: "สายน็อกเอาต์" }, { id: "settings", label: "ตั้งค่า", team: true },
 ];
+/** ไปหน้าพิมพ์ใบบันทึกคะแนนของคู่ (หน้านี้อยู่ที่ /sports/<id>) */
+const openSheet = (m: Match) => navigate(`${location.pathname.replace(/\/+$/, "")}/sheet/${m.id}`);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
@@ -41,7 +43,7 @@ export default function SportDraw({ id }: { id: number }) {
     <div className="c-sport">
       <button className="link back-link" onClick={() => navigate("/sports")}><ArrowLeft size={14} /> รายการทั้งหมด</button>
       <ModuleHero mod="c-sport" icon={Trophy} title={row.title}
-        desc={`${entered(s).length} ทีม จาก ${s.colleges.length} สหวิทยาเขต · ${GROUPS} กลุ่ม${entered(s).length === GROUPS * PER_GROUP ? ` กลุ่มละ ${PER_GROUP}` : ""} · ${s.ko === "sf" ? "ที่ 1 เข้ารอบรองชนะเลิศ" : "ที่ 1–2 เข้ารอบ 8 ทีม"} · แข่ง ${s.bestOf} คู่ ชนะ ${need(s.bestOf)}`}
+        desc={`${entered(s).length} ทีม จาก ${s.colleges.length} สหวิทยาเขต · ${GROUPS} กลุ่ม${entered(s).length === GROUPS * PER_GROUP ? ` กลุ่มละ ${PER_GROUP}` : ""} · ${s.ko === "sf" ? "ที่ 1 เข้ารอบรองชนะเลิศ" : "ที่ 1–2 เข้ารอบ 8 ทีม"} · ${formatText(s)}`}
         stats={[
           { n: `${s.steps.filter((x) => !isAbsent(s, x.team)).length}/${entered(s).length}`, label: "จับสลากแล้ว" },
           { n: `${played}/${allMatches.length}`, label: "คู่ที่แข่งแล้ว" },
@@ -53,6 +55,8 @@ export default function SportDraw({ id }: { id: number }) {
           ))}
         </div>
         <button className="btn" onClick={() => navigate(`/sports/${id}/print`)}><Printer size={16} />พิมพ์</button>
+        <button className="btn" onClick={() => navigate(`/sports/${id}/sheets`)}><ClipboardList size={16} />ใบบันทึกคะแนน</button>
+        <button className="btn" onClick={() => navigate(`/sports/${id}/checkin`)}><ClipboardCheck size={16} />แบบรายงานตัว</button>
       </ModuleHero>
 
       {tab === "draw" && <DrawPanel s={s} title={row.title} canEdit={team} save={save} holdPoll={holdPoll} />}
@@ -343,6 +347,7 @@ function MatchRow({ s, m, n, canEdit, onEdit }: { s: DrawState; m: Match; n: num
       </button>
       <span className={r?.winner === m.b ? "win" : ""}>{m.b ? teamName(s, m.b, true) : "–"}</span>
       {staleResult(s, m) && <span className="chip bad">ผลเดิมคู่ไม่ตรง</span>}
+      {m.a && m.b && <button className="icon-btn" onClick={() => openSheet(m)} aria-label={`ใบบันทึกคะแนน ${m.label}`} title="ใบบันทึกคะแนน"><ClipboardList size={16} /></button>}
     </li>
   );
 }
@@ -353,7 +358,8 @@ function ScoreModal({ s, m, save, onClose }: { s: DrawState; m: Match; save: Sav
   const [sb, setSb] = useState(cur?.sb ?? 0);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const n = need(s.bestOf);
+  const bo = bestOfFor(s, m.id);
+  const n = need(bo);
   const quick: [number, number][] = [
     ...Array.from({ length: n }, (_, i) => [n, i] as [number, number]),
     ...Array.from({ length: n }, (_, i) => [n - 1 - i, n] as [number, number]),
@@ -364,7 +370,7 @@ function ScoreModal({ s, m, save, onClose }: { s: DrawState; m: Match; save: Sav
     setBusy(false);
     if (e) setErr(e); else onClose();
   };
-  const ok = validScore(s.bestOf, sa, sb);
+  const ok = validScore(bo, sa, sb);
   const rest = { ...s.results }; delete rest[m.id];
   return (
     <Modal title={m.label} onClose={onClose}>
@@ -381,11 +387,12 @@ function ScoreModal({ s, m, save, onClose }: { s: DrawState; m: Match; save: Sav
             <button key={`${a}-${b}`} className={`chip filter ${sa === a && sb === b ? "ok" : ""}`} onClick={() => { setSa(a); setSb(b); }}>{a}–{b}</button>
           ))}
         </div>
-        <p className="muted small">แข่ง {s.bestOf} คู่ ชนะ {n} คู่ก่อน = ชนะ (ชนะผ่าน/WO ใส่ {n}–0)</p>
+        <p className="muted small">แข่ง {bo} เกม ชนะ {n} เกมก่อน = ชนะ (ชนะผ่าน/WO ใส่ {n}–0)</p>
         {sameCollegeMatch(m) && <p className="muted small">คู่นี้เป็นสหวิทยาเขตเดียวกัน</p>}
         {!ok && <p className="error small">สกอร์ต้องมีฝ่ายหนึ่งได้ {n} อีกฝ่ายน้อยกว่า {n}</p>}
         {err && <p className="error">{err}</p>}
         <button className="btn primary big" disabled={!ok || busy} onClick={() => put({ ...s.results, [m.id]: { a: m.a!, b: m.b!, sa, sb } })}>บันทึกผล</button>
+        <button className="btn big" onClick={() => openSheet(m)}><ClipboardList size={16} />พิมพ์ใบบันทึกคะแนน</button>
         {s.results[m.id] && <button className="btn big danger" disabled={busy} onClick={() => put(rest)}>ลบผลคู่นี้</button>}
       </div>
     </Modal>
@@ -468,17 +475,20 @@ function SettingsPanel({ s, title, id, save, reload }: { s: DrawState; title: st
   const [names, setNames] = useState<Record<string, string>>(s.names);
   const [absent, setAbsent] = useState<string[]>(s.absent);
   const [bestOf, setBestOf] = useState(s.bestOf);
+  const [groupBestOf, setGroupBestOf] = useState(s.groupBestOf);
   const [third, setThird] = useState(s.thirdPlace);
   const [koFmt, setKoFmt] = useState<KoFormat>(s.ko);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [confirm, setConfirm] = useState<"reset" | "delete" | null>(null);
   const hasResults = Object.keys(s.results).length > 0;
+  const hasGroup = Object.keys(s.results).some((k) => /^g\d/.test(k));
+  const hasKo = Object.keys(s.results).some((k) => !/^g\d/.test(k));
   const dup = useMemo(() => new Set(cols.map((c) => c.trim())).size !== cols.length, [cols]);
 
   const onSave = async () => {
     setMsg(""); setErr("");
-    const e = await save({ ...s, colleges: cols.map((c) => c.trim()), bestOf, thirdPlace: third, ko: koFmt, names: Object.fromEntries(Object.entries(names).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v)), absent }, t.trim());
+    const e = await save({ ...s, colleges: cols.map((c) => c.trim()), bestOf, groupBestOf, thirdPlace: third, ko: koFmt, names: Object.fromEntries(Object.entries(names).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v)), absent }, t.trim());
     if (e) setErr(e); else setMsg("บันทึกแล้ว");
   };
   const onReset = async () => {
@@ -520,9 +530,14 @@ function SettingsPanel({ s, title, id, save, reload }: { s: DrawState; title: st
         {s.steps.some((x) => absent.includes(x.team)) && <p className="muted small">ทีมที่จับไปแล้วแต่ติ๊กไม่ส่งแข่ง จะเป็นช่องว่างในกลุ่ม (ไม่ต้องจับใหม่) ยกเว้นทำให้บางกลุ่มเหลือไม่ถึง 2 ทีม</p>}
         {dup && <p className="error small">ชื่อสหวิทยาเขตซ้ำกัน</p>}
       </fieldset>
-      <Field label="แข่งแบบทีม กี่คู่" hint={hasResults ? "มีผลการแข่งแล้ว เปลี่ยนไม่ได้" : undefined}>
-        <select value={bestOf} disabled={hasResults} onChange={(e) => setBestOf(Number(e.target.value))}>
-          {[3, 5, 7].map((n) => <option key={n} value={n}>{n} คู่ (ชนะ {need(n)})</option>)}
+      <Field label="รอบแบ่งกลุ่ม แข่งกี่เกม" hint={hasGroup ? "มีผลรอบแบ่งกลุ่มแล้ว เปลี่ยนไม่ได้" : undefined}>
+        <select value={groupBestOf} disabled={hasGroup} onChange={(e) => setGroupBestOf(Number(e.target.value))}>
+          {[3, 5, 7].map((n) => <option key={n} value={n}>ชนะ {need(n)} ใน {n} เกม</option>)}
+        </select>
+      </Field>
+      <Field label="รอบน็อกเอาต์ แข่งกี่เกม" hint={hasKo ? "มีผลรอบน็อกเอาต์แล้ว เปลี่ยนไม่ได้" : undefined}>
+        <select value={bestOf} disabled={hasKo} onChange={(e) => setBestOf(Number(e.target.value))}>
+          {[3, 5, 7].map((n) => <option key={n} value={n}>ชนะ {need(n)} ใน {n} เกม</option>)}
         </select>
       </Field>
       <Field label="ผู้เข้ารอบน็อกเอาต์" hint={hasResults ? "มีผลการแข่งแล้ว เปลี่ยนไม่ได้" : undefined}>

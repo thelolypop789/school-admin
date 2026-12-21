@@ -34,7 +34,24 @@ export type Live = {
   saved?: boolean;
   /** เวลาที่แก้ล่าสุด (ms) */
   at?: number;
+  /** เวลาแต้มแรก (ms) = เวลาเริ่มในใบบันทึกคะแนน */
+  t0?: number;
 };
+
+/** ข้อมูลใบบันทึกคะแนนที่เก็บไว้กับผลคู่ (state.results[match].sheet) — แต้มทีละลูก ใช้พิมพ์ใบย้อนหลัง */
+export type Sheet = {
+  log: string;
+  /** ฝ่ายที่ได้เสิร์ฟก่อน */
+  first?: Side;
+  /** ชื่อโต๊ะ (เซิร์ฟเวอร์ใส่ให้) */
+  court?: string;
+  /** เวลาเริ่ม/จบ (ms) */
+  t0?: number;
+  t1?: number;
+};
+
+/** ชื่อการแข่งขันบนใบบันทึกคะแนน/ใบรายงานตัว (แก้ได้ในแถบบนหน้าพิมพ์ เก็บ localStorage ss-event) */
+export const DEFAULT_EVENT = "การแข่งขันกีฬาปาริชาติเกมส์ ครั้งที่ 5";
 
 export const POINTS = 11;
 export const need = (bestOf: number) => Math.floor(bestOf / 2) + 1;
@@ -109,7 +126,8 @@ export function derive(live: Pick<Live, "log" | "bestOf" | "first">): Derived {
 /** เพิ่มแต้ม (ไม่รับเมื่อจบคู่แล้ว) */
 export function addPoint(live: Live, s: Side): Live {
   if (derive(live).finished) return live;
-  return { ...live, log: (live.log ?? "") + s, at: Date.now() };
+  const now = Date.now();
+  return { ...live, log: (live.log ?? "") + s, at: now, t0: live.log ? live.t0 ?? now : now };
 }
 /** ย้อนแต้มล่าสุด */
 export function awaitingEnds(live: Live): boolean {
@@ -144,6 +162,29 @@ export function normalizeLive(raw: unknown): Live {
     ends: Array.isArray(x.ends) ? x.ends.filter(n => Number.isInteger(n) && n > 0 && n <= 600).slice(0, 9) : [],
     noServe: !!x.noServe, swap: !!x.swap, saved: !!x.saved,
     at: typeof x.at === "number" ? x.at : undefined,
+    t0: typeof x.t0 === "number" ? x.t0 : undefined,
   };
+}
+
+/** ข้อมูลใบบันทึกคะแนนที่ส่งไปพร้อมผล (ตอนกดยืนยันผล) */
+export const sheetOf = (live: Live): Sheet => ({ log: live.log ?? "", first: live.first, t0: live.t0 });
+
+/** อ่าน sheet จากผลใน DB อย่างระวัง (ไม่มี/ผิดรูป = null) */
+export function normalizeSheet(raw: unknown): Sheet | null {
+  if (!raw || typeof raw !== "object") return null;
+  const x = raw as Record<string, unknown>;
+  if (typeof x.log !== "string" || !/^[ab]{1,600}$/.test(x.log)) return null;
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+  return {
+    log: x.log, first: x.first === "a" || x.first === "b" ? x.first : undefined,
+    court: typeof x.court === "string" ? x.court.slice(0, 40) : undefined, t0: num(x.t0), t1: num(x.t1),
+  };
+}
+
+/** แต้มของแต่ละเกมจาก sheet ถ้าตรงกับผลที่บันทึก (จำนวนเกม sa–sb) ไม่ตรง = null (แก้ผลด้วยมือภายหลัง) */
+export function sheetGames(sheet: Sheet | null, bestOf: number, sa: number, sb: number): [number, number][] | null {
+  if (!sheet) return null;
+  const d = derive({ log: sheet.log, bestOf });
+  return d.finished && d.won[0] === sa && d.won[1] === sb ? d.games : null;
 }
 export const hasMatch = (l: Live) => !!(l.a && l.b && l.match && l.draw);

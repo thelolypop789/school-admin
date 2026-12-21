@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeftRight, Check, Repeat, ChevronLeft, RotateCcw, Trophy } from "lucide-react";
+import { ArrowLeftRight, Check, ClipboardList, Printer, Repeat, ChevronLeft, RotateCcw, Trophy } from "lucide-react";
 import { SCHOOL_NAME } from "../lib/brand";
 import Board from "./Board";
-import { displayName, normalize, playableMatches, type DrawState } from "../lib/sportDraw";
+import { bestOfFor, displayName, normalize, playableMatches, type DrawState } from "../lib/sportDraw";
 import "./referee.css";
-import { awaitingEnds, confirmEnds, need, addPoint, derive, finalScore, hasMatch, normalizeLive, undo, type Live, type Side } from "../lib/score";
+import { DEFAULT_EVENT, awaitingEnds, confirmEnds, need, addPoint, derive, finalScore, hasMatch, normalizeLive, sheetOf, undo, type Live, type Side } from "../lib/score";
+import { ScoreSheet } from "../components/ScoreSheet";
 import { ApiError, call, forgetToken, saveCode, saveToken, savedCode, savedToken } from "./api";
 
 /** กรอกคะแนนสด /score/<token> และป้ายคะแนนจอเดี่ยว /board/<โต๊ะ> — ไม่ต้องล็อกอิน คุยกับ edge function sport-score */
@@ -129,6 +130,8 @@ function Entry({ token }: { token: string }) {
   const [live, setLive] = useState<Live>({});
   const [sync, setSync] = useState<Sync>("ok");
   const [syncErr, setSyncErr] = useState("");
+  /** หน้าพิมพ์ใบบันทึกคะแนนของคู่ที่เพิ่งจบ (เก็บ live ไว้ เพราะกดคู่ถัดไปแล้ว live จะว่าง) */
+  const [sheetLive, setSheetLive] = useState<Live | null>(null);
   const pending = useRef<Live | null>(null);
   const sending = useRef(false);
 
@@ -208,15 +211,33 @@ function Entry({ token }: { token: string }) {
     </div>
   );
 
+  if (sheetLive) {
+    const dr = draws.find((x) => x.id === sheetLive.draw);
+    const f = finalScore(sheetLive);
+    return (
+      <div className="sc-print">
+        <div className="no-print ss-print-bar sc-print-bar">
+          <button className="sc-btn" onClick={() => setSheetLive(null)}><ChevronLeft size={18} />กลับ</button>
+          <button className="sc-btn primary" onClick={() => window.print()}><Printer size={18} />พิมพ์</button>
+        </div>
+        {dr && f && sheetLive.match && sheetLive.a && sheetLive.b
+          ? <ScoreSheet s={dr.state} title={dr.title} event={localStorage.getItem("ss-event")?.trim() || DEFAULT_EVENT}
+              m={{ id: sheetLive.match, a: sheetLive.a, b: sheetLive.b, label: sheetLive.label ?? "" }}
+              live={{ sheet: { ...sheetOf(sheetLive), court: data.court.label, t1: sheetLive.at }, sa: f.sa, sb: f.sb }} />
+          : <p className="sc-warn">ไม่พบข้อมูลคู่นี้</p>}
+      </div>
+    );
+  }
+
   return (
     <div className="sc-app sc-entry ref-entry">
       {head}
       {sync === "error" && syncErr && <p className="sc-warn">{syncErr}</p>}
       {hasMatch(live)
-        ? <Scoring live={live} push={push} token={token} synced={sync === "ok"} reload={load} />
+        ? <Scoring live={live} push={push} token={token} synced={sync === "ok"} reload={load} onSheet={() => setSheetLive(live)} />
         : <Pick draws={draws} draft={draft} cancel={() => setDraft(null)} start={(l) => { setDraft(null); push(l); }} onPick={(d, id, label, a, b) => setDraft({
             draw: d.id, match: id, title: d.title, label, a, b, an: displayName(d.state, a), bn: displayName(d.state, b),
-            bestOf: d.state.bestOf, log: "", at: Date.now(),
+            bestOf: bestOfFor(d.state, id), log: "", at: Date.now(),
           })} />}
     </div>
   );
@@ -296,8 +317,8 @@ function Setup({ live, start, cancel }: { live: Live; start: (l: Live) => void; 
   );
 }
 
-function Scoring({ live, push, token, synced, reload }: {
-  live: Live; push: (l: Live) => void; token: string; synced: boolean; reload: () => Promise<unknown>;
+function Scoring({ live, push, token, synced, reload, onSheet }: {
+  live: Live; push: (l: Live) => void; token: string; synced: boolean; reload: () => Promise<unknown>; onSheet: () => void;
 }) {
   const d = derive(live);
   const [confirmNew, setConfirmNew] = useState(false);
@@ -315,7 +336,7 @@ function Scoring({ live, push, token, synced, reload }: {
     setSaving(true);
     setErr("");
     try {
-      await call({ action: "finish", token, draw: live.draw, match: live.match, a: live.a, b: live.b, sa: f.sa, sb: f.sb });
+      await call({ action: "finish", token, draw: live.draw, match: live.match, a: live.a, b: live.b, sa: f.sa, sb: f.sb, sheet: sheetOf(live) });
       push({ ...live, saved: true, at: Date.now() });
       await reload();
     } catch (e) { setErr((e as Error).message); }
@@ -339,6 +360,7 @@ function Scoring({ live, push, token, synced, reload }: {
       </table>
       {live.saved ? <>
         <b><Check size={18}/> บันทึกผลเข้าตารางแล้ว</b>
+        <button className="sc-btn" onClick={onSheet}><ClipboardList size={18}/>พิมพ์ใบบันทึกคะแนน</button>
         <button className="sc-btn primary" disabled={saving || !synced} onClick={reset}>เลือกคู่ถัดไป</button>
       </> : <>
         <small>ตรวจคะแนนก่อนยืนยัน หลังบันทึกแล้วต้องให้เจ้าหน้าที่แก้ไขผล</small>

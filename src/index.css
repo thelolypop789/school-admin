@@ -1690,3 +1690,106 @@ a.btn { text-decoration: none; color: inherit; }
 .sc-qr { display: grid; justify-items: center; gap: .6rem; }
 .sc-qr img { width: min(280px, 70vw); border-radius: 12px; }
 .sc-qr code { word-break: break-all; font-size: .8rem; }
+/* ใบบันทึกคะแนนเทเบิลเทนนิส (components/ScoreSheet.tsx) — A4 หนึ่งคู่ต่อหน้า */
+.ss-sheet { font-family: "Sarabun", var(--font-doc); font-size: 13px; line-height: 1.45; padding: 12mm 13mm; margin-bottom: 1rem; color: #000; }
+.ss-sheet p { margin: 0; }
+.ss-sheet h2 { font-size: 1.75em; margin: 0; line-height: 1.2; }
+.ss-sheet h4 { margin: 0 0 .25rem; font-size: 1.1em; }
+.ss-top { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2.5px solid #000; padding-bottom: .35rem; margin-bottom: .5rem; }
+.ss-sub { font-weight: 600; }
+.ss-pair { border: 1.5px solid #000; min-width: 26mm; min-height: 16mm; display: flex; flex-direction: column; align-items: center; padding: .15rem .4rem; }
+.ss-pair small { align-self: flex-end; }
+.ss-pair b { font-size: 1.35em; line-height: 1.1; }
+.ss-box { display: inline-flex; width: 1.05em; height: 1.05em; border: 1.2px solid #333; border-radius: 3px; vertical-align: -.15em; align-items: center; justify-content: center; font-size: .9em; font-weight: 700; }
+.ss-line { display: inline-block; flex: 1; min-width: 4em; border-bottom: 1px dotted #555; padding: 0 .3rem; min-height: 1.3em; font-weight: 600; }
+.ss-sheet u { text-decoration: none; border-bottom: 1px dotted #555; font-weight: 600; padding: 0 .2rem; }
+.ss-kinds { display: flex; flex-wrap: wrap; gap: .3rem 1rem; margin-bottom: .2rem !important; }
+.ss-grid3 { display: grid; grid-template-columns: 1.2fr 1.2fr .8fr; gap: .15rem 1rem; }
+.ss-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: .15rem 1rem; }
+.ss-grid3 p, .ss-grid2 p, .ss-team-body p, .ss-notes p, .ss-result p { display: flex; gap: .3rem; align-items: baseline; }
+.ss-teams { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin: .55rem 0; }
+.ss-team { border: 1.2px solid #000; }
+.ss-team-head { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; background: #111; color: #fff; padding: .2rem .55rem; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.ss-team-head b { font-size: 1.1em; white-space: nowrap; }
+.ss-team-head span { text-align: right; }
+.ss-team-head u { border-color: #ccc; }
+.ss-team-body { padding: .35rem .55rem; display: grid; gap: .3rem; }
+.ss-team-body small { color: #444; font-size: .85em; }
+.ss-toss { border: 1.2px solid #000; padding: .35rem .55rem; display: grid; gap: .25rem; }
+.ss-gap { display: inline-block; width: 1.5rem; }
+.ss-rule { font-size: .88em; margin: .45rem 0 .35rem !important; }
+.ss-game { width: 100%; border-collapse: collapse; table-layout: fixed; margin-bottom: 2.2mm; border: 1.2px solid #000; break-inside: avoid; }
+.ss-game thead th { background: #e6e6e6; text-align: left; padding: .12rem .45rem; font-size: 1.02em; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.ss-game thead th span:last-child { float: right; font-weight: 400; }
+.ss-game thead th span:first-child { font-weight: 700; }
+.ss-game tbody th { border: 1px solid #000; font-size: 1.02em; white-space: nowrap; }
+.ss-game col.ss-c-side { width: 15mm; }
+.ss-game col.ss-c-sum { width: 22mm; }
+.ss-opt { display: inline-flex; align-items: center; gap: .25em; margin-right: .5em; }
+.ss-game thead th { color: #000; }
+.ss-game td { border: 1px solid #666; height: 8mm; position: relative; padding: 0; text-align: center; }
+.ss-game td small { position: absolute; top: 0; left: 2px; font-size: 7.5px; color: #666; line-height: 1; }
+.ss-game td i { font-style: normal; font-size: 1.35em; font-weight: 700; color: #123a9c; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.ss-game td.ss-sum { border-left: 1.2px solid #000; }
+.ss-game td.ss-sum small { position: static; font-size: .85em; }
+.ss-game td.ss-sum b { font-size: 1.3em; }
+.ss-bottom { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin-top: 1.5mm; }
+.ss-result { border: 2px solid #000; padding: .4rem .6rem; display: grid; gap: .35rem; }
+.ss-notes { border: 1.2px solid #000; padding: .4rem .6rem; display: grid; gap: .25rem; }
+.ss-num { display: inline-flex; align-items: center; justify-content: center; width: 12mm; height: 8.5mm; border: 1.2px solid #000; font-size: 1.3em; font-weight: 700; }
+.ss-sign { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6mm; margin-top: 8mm; text-align: center; }
+.ss-sigline { display: block; border-bottom: 1px dotted #555; height: 9mm; }
+.ss-sign p { margin-top: .15rem !important; }
+.ss-print-bar { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+.ss-print-bar label { display: flex; gap: .4rem; align-items: center; }
+.ss-print-bar input[type="text"] { min-width: 16rem; }
+@media print {
+  .print-doc.ss-sheet { padding: 9mm 11mm; font-size: 11pt; margin: 0; break-after: page; }
+  .print-doc.ss-sheet:last-child { break-after: auto; }
+  .sc-print .no-print { display: none !important; }
+}
+.sc-print { background: #f2f2f2; min-height: 100dvh; padding: 1rem; }
+.sc-print-bar { max-width: 210mm; margin: 0 auto 1rem; }
+@media print { .sc-print { background: #fff; padding: 0; } }
+/* แข่ง 4 เกมขึ้นไป: บีบให้พอดี A4 หน้าเดียว */
+.ss-tight .ss-game td { height: 6.3mm; }
+.ss-tight .ss-game td i { font-size: 1.1em; line-height: 1; }
+.ss-tight .ss-pair { min-height: 12mm; }
+.ss-tight .ss-result, .ss-tight .ss-notes { padding: .25rem .55rem; gap: .15rem; }
+.ss-tight .ss-num { height: 7mm; }
+.ss-tight .ss-rule { margin: .25rem 0 !important; }
+.ss-tight .ss-game { margin-bottom: 1.4mm; }
+.ss-tight .ss-teams { margin: .35rem 0; }
+.ss-tight .ss-team-body { gap: .15rem; padding: .2rem .55rem; }
+.ss-tight .ss-sign { margin-top: 5mm; }
+.ss-tight .ss-sigline { height: 7mm; }
+@media print { .print-doc.ss-sheet.ss-tight { padding: 6mm 10mm; font-size: 10pt; line-height: 1.35; } }
+.ss-game tbody th, .ss-game td { line-height: 1; }
+.ss-game tbody th { padding: 0 .3rem; text-align: center; color: #000; background: #f4f4f4; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+/* แบบรายงานตัวนักกีฬา (pages/SportCheckin.tsx) — A4 ใบรวม */
+.ck-sheet { font-family: "Sarabun", var(--font-doc); font-size: 13px; line-height: 1.4; padding: 12mm 13mm; color: #000; }
+.ck-sheet p { margin: 0; }
+.ck-sheet h2 { text-align: center; font-size: 1.6em; margin: 0; }
+.ck-sub { text-align: center; font-weight: 600; border-bottom: 2.5px solid #000; padding-bottom: .35rem; margin-bottom: .5rem !important; }
+.ck-sheet u { text-decoration: none; border-bottom: 1px dotted #555; font-weight: 600; padding: 0 .3rem; }
+.ck-info { display: grid; grid-template-columns: 1.6fr 1fr 1fr; gap: 1rem; margin-bottom: .5rem; }
+.ck-info p { display: flex; gap: .3rem; align-items: baseline; }
+.ck-warn { color: #a33; font-weight: 600; margin-bottom: .3rem !important; }
+.ck-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 1em; }
+.ck-table th, .ck-table td { border: 1px solid #000; padding: .2rem .35rem; vertical-align: middle; color: #000; text-align: left; white-space: normal; line-height: 1.3; }
+.ck-table th { background: #e6e6e6; text-align: center; font-size: .95em; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.ck-table .n { width: 8mm; text-align: center; }
+.ck-table .g { width: 11mm; text-align: center; font-size: 1.15em; }
+.ck-table .p { width: 52mm; }
+.ck-table .p div { border-bottom: 1px dotted #888; height: 6.2mm; display: flex; align-items: flex-end; }
+.ck-table .p div:last-child { border-bottom: 0; }
+.ck-table .c { width: 27mm; }
+.ck-table .t { width: 15mm; }
+.ck-table .sg { width: 25mm; }
+.ck-table tr.ck-new td { border-top: 2.2px solid #000; }
+.ck-school { font-size: .9em; }
+.ck-note { font-size: .88em; margin-top: .35rem !important; }
+.ck-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 20mm; margin: 10mm 15mm 0; text-align: center; }
+@media print { .print-doc.ck-sheet { padding: 10mm 11mm; font-size: 11pt; } .ck-table tr { break-inside: avoid; } }
+.ck-sheet { box-sizing: border-box; }
+.ck-table { box-sizing: border-box; max-width: 100%; }

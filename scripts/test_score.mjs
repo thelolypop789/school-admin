@@ -68,5 +68,23 @@ for (let s = 1; s <= 2000; s++) {
   const ok = r.games.every(([p, q]) => Math.max(p, q) >= 11 && Math.abs(p - q) >= 2 && (Math.max(p, q) === 11 || Math.abs(p - q) === 2));
   t('random games valid', ok && r.finished);
 }
+// ใบบันทึกคะแนน: เวลาเริ่ม (t0) = แต้มแรก, ย้อนจนว่างแล้วเริ่มใหม่ = เวลาใหม่
+{
+  let l = L.addPoint({ bestOf: 3, log: '' }, 'a');
+  t('t0 set on first point', typeof l.t0 === 'number');
+  const t0 = l.t0; l = { ...L.addPoint(l, 'b') };
+  t('t0 kept', l.t0 === t0);
+  l = L.undo(L.undo(l)); l = L.addPoint({ ...l, t0: 1 }, 'a');
+  t('t0 reset after full undo', l.t0 !== 1);
+  t('normalizeLive keeps t0', L.normalizeLive({ t0: 5 }).t0 === 5);
+  const log = rep('a', 11) + rep('b', 11) + rep('a', 11);
+  const sh = L.normalizeSheet({ log, first: 'b', court: 'โต๊ะ 3', t0: 1, t1: 2, x: 'junk' });
+  t('normalizeSheet', sh && sh.log === log && sh.first === 'b' && sh.court === 'โต๊ะ 3' && !('x' in sh));
+  t('normalizeSheet rejects bad', L.normalizeSheet({ log: 'abc' }) === null && L.normalizeSheet(null) === null && L.normalizeSheet({ log: '' }) === null);
+  const g = L.sheetGames(sh, 3, 2, 1);
+  t('sheetGames', g && g.map((x) => x.join('-')).join() === '11-0,0-11,11-0');
+  t('sheetGames mismatch (แก้ผลมือ) = null', L.sheetGames(sh, 3, 1, 2) === null && L.sheetGames(sh, 5, 2, 1) === null);
+  t('sheetOf', JSON.stringify(L.sheetOf({ log: 'ab', first: 'a', t0: 9, an: 'x' })) === JSON.stringify({ log: 'ab', first: 'a', t0: 9 }));
+}
 console.log(`${n - bad}/${n} ผ่าน`);
 process.exit(bad ? 1 : 0);

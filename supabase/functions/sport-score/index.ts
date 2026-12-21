@@ -3,7 +3,7 @@
 // anon แตะ DB ตรงไม่ได้ จึงผ่านฟังก์ชันนี้เท่านั้น (ใช้ service_role เรียก RPC sport_score_*)
 //   { action: "court", token }                         โต๊ะ + รายการแข่งทั้งหมด (สำหรับเลือกคู่)
 //   { action: "live", token, live }                    บันทึกสถานะคู่ที่กำลังแข่ง (ทุกแต้ม) → version
-//   { action: "finish", token, draw, match, a, b, sa, sb }  จบคู่ → ผลเข้าตารางกลุ่ม/สาย
+//   { action: "finish", token, draw, match, a, b, sa, sb, sheet? }  จบคู่ → ผลเข้าตารางกลุ่ม/สาย (+ แต้มทีละลูกสำหรับใบบันทึกคะแนน)
 //   { action: "board", court }                         คะแนนสดของโต๊ะ (ป้ายคะแนน)
 //   { action: "courts" }                               การ์ดโต๊ะทั้งหมด (หน้ากรรมการ /score และเลือกป้ายคะแนน /board)
 //   { action: "login", court, code }                   รหัสกรรมการ 6 หลัก → token ของโต๊ะ (ผิดเกิน 10 ครั้ง/15 นาที/IP = rate_limited)
@@ -98,9 +98,12 @@ Deno.serve(async (req) => {
   }
 
   if (b.action === "finish") {
+    const sh = b.sheet && typeof b.sheet === "object" ? b.sheet as Record<string, unknown> : null;
     const { error } = await sb.rpc("sport_score_finish", {
       p_token: token, p_draw: int(b.draw), p_match: str(b.match, 8), p_a: str(b.a, 8), p_b: str(b.b, 8),
       p_sa: int(b.sa), p_sb: int(b.sb),
+      // ใบบันทึกคะแนน: ส่งเฉพาะช่องที่รู้จัก (DB ตรวจรูปแบบซ้ำ)
+      ...(sh ? { p_sheet: { log: str(sh.log, 600), first: str(sh.first, 1), t0: typeof sh.t0 === "number" ? sh.t0 : null } } : {}),
     });
     if (error) return fail(error.message);
     return json({ ok: true }, 200, origin);
